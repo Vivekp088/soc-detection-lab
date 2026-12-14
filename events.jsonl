@@ -1,0 +1,8 @@
+{"id":"A01","event":1,"image":"PowerShell.EXE","argument_kind":"encoded","expected":"review"}
+{"id":"A02","event":1,"image":"pwsh.exe","argument_kind":"encoded","expected":"review"}
+{"id":"A03","event":1,"image":"powershell.exe","argument_kind":"plain","expected":"clear"}
+{"id":"A04","event":1,"image":"editor.exe","argument_kind":"encoded","expected":"clear"}
+{"id":"A05","event":1,"image":"powershell.exe","argument_kind":null,"expected":"unknown"}
+{"id":"A06","event":1,"image":null,"argument_kind":"encoded","expected":"unknown"}
+{"id":"A07","event":3,"image":"powershell.exe","argument_kind":"encoded","expected":"clear"}
+{"id":"A08","event":1,"image":"pwsh.exe","argument_kind":"other","expected":"unknown"}

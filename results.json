@@ -1,0 +1,42 @@
+{
+  "cases": {
+    "A01": {
+      "expected": "review",
+      "actual": "review"
+    },
+    "A02": {
+      "expected": "review",
+      "actual": "review"
+    },
+    "A03": {
+      "expected": "clear",
+      "actual": "clear"
+    },
+    "A04": {
+      "expected": "clear",
+      "actual": "clear"
+    },
+    "A05": {
+      "expected": "unknown",
+      "actual": "unknown"
+    },
+    "A06": {
+      "expected": "unknown",
+      "actual": "unknown"
+    },
+    "A07": {
+      "expected": "clear",
+      "actual": "clear"
+    },
+    "A08": {
+      "expected": "unknown",
+      "actual": "unknown"
+    }
+  },
+  "counts": {
+    "review": 2,
+    "clear": 3,
+    "unknown": 3
+  },
+  "mismatches": []
+}
