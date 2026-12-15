@@ -33,7 +33,7 @@ Signal Review is an offline security operations and detection engineering labora
 
 ## Browser workflow
 
-The [Command Center](site/index.html) opens directly into investigations. Import authorized normalized JSONL, inspect full normalized fields, preserve per-alert drafts and export reviews. [Field notes](site/guide.html) separate the engineering story from the tool. Browser imports require explicit UTC Z timestamps with up to six fractional digits; provenance is unverified. The original v1 Python web workbench remains a separate legacy exercise. Run it locally with:
+The [investigation console](site/workspace.html) opens directly into investigations. Import authorized normalized JSONL, inspect full normalized fields, preserve per-alert drafts and export reviews. [Field notes](site/guide.html) separate the engineering story from the tool. Browser imports require explicit UTC Z timestamps with up to six fractional digits; provenance is unverified. The original v1 Python web workbench remains a separate legacy exercise. Run it locally with:
 
 ```sh
 python -m http.server 8080 --bind 127.0.0.1 --directory site
