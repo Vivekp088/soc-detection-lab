@@ -140,3 +140,7 @@ The separate [Windows/Wazuh lab summary](https://github.com/Vivekp088/Vivekp088/
 ## Evidence library
 
 Open [site/datasets.html](site/datasets.html) using the local web server. Choose 13, 1,040 or 7,800 synthetic events, download JSONL, or use the recorded Loghub excerpt. The larger sets repeat isolated reference cases with unique identifiers and time offsets; they are throughput exercises, not accuracy benchmarks. The page includes an import tutorial and schema example. Run `node sample-library.test.cjs` to validate generated files.
+
+## Start learning
+
+The public entry page now opens three short interactive beginner lessons using the project's actual teaching fixtures and assessment engine. Each lesson gives a task, optional hint, retry feedback and an explanation. The complete investigation or technician workspace is available separately at `site/workspace.html`; dataset links with existing query parameters still open the full tool. No account, installation, or persistent learning record is required.
