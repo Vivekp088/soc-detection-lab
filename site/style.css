@@ -6,3 +6,8 @@
 /* Native file inputs can otherwise impose a min-content width on narrow consoles. */
 .console .importbar,.console .importbar label,.console .importbar input{min-width:0;max-width:100%}.console .importbar label{width:min(100%,360px);flex:0 1 360px}.console .importbar input{width:100%}.console .console-top>*{min-width:0;max-width:100%;overflow-wrap:anywhere}.console .panel,.console .workarea>div,.console .metrics article,.console #timeline,.console #status{min-width:0;overflow-wrap:anywhere}.console .scroll{width:100%}.console .heading label{min-width:0;max-width:100%}.console .actions>*{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:360px){.console .metrics article{padding:8px}.console .metrics small{letter-spacing:0}.console .console-top{gap:10px}.console .console-nav{gap:6px}.console .console-nav a{overflow-wrap:anywhere}.console .workarea>div{padding:8px}}
+
+/* Keyboard navigation and compact evidence controls. */
+.skip-link{position:absolute;left:12px;top:12px;z-index:5;background:var(--teal);color:var(--bg);padding:10px;transform:translateY(-200%)}.skip-link:focus{transform:none}input[type=search]{font:inherit;color:var(--ink);background:#17273a;border:1px solid #527089;border-radius:6px;padding:9px;width:100%;max-width:420px}input:focus-visible,.scroll:focus-visible,main:focus-visible{outline:3px solid var(--warn);outline-offset:3px}.console h2{font-size:1.05rem;letter-spacing:0;margin:20px 0 12px}.console .workarea h2{margin:0 0 12px}#page-status{font-size:.85rem;color:var(--muted)}
+
+pre:focus-visible{outline:3px solid var(--warn);outline-offset:3px}

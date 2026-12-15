@@ -50,16 +50,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save playwright@1.56.1
+      - run: npm install --no-save playwright@1.56.1 axe-core@4.10.3
       - name: Exercise browser application
         run: |
           python -m http.server 8765 --bind 127.0.0.1 --directory site &
           trap 'kill $!' EXIT
+          LOCAL_CHROME=$(which google-chrome) node tests/accessibility.cjs
           LOCAL_CHROME=$(which google-chrome) node tests/site-smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: verified-browser-screenshots
-          path: soc-*.png
+          path: |
+            soc-*.png
+            accessibility-*.json
   additional-browsers:
     runs-on: ubuntu-24.04
     strategy:
@@ -73,9 +76,57 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save playwright@1.56.1
+      - run: npm install --no-save playwright@1.56.1 axe-core@4.10.3
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: |
           python -m http.server 8765 --bind 127.0.0.1 --directory site &
           trap 'kill $!' EXIT
+          TEST_BROWSER=${{ matrix.browser }} node tests/accessibility.cjs
           TEST_BROWSER=${{ matrix.browser }} node tests/site-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-browser-${{ matrix.browser }}
+          path: |
+            soc-*.png
+            accessibility-*.json
+
+  evidence-and-benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reproduce licensed excerpt from pinned source
+        run: |
+          mkdir -p acceptance
+          curl --fail --silent --show-error --location --max-time 60 --max-filesize 2097152 \
+            https://raw.githubusercontent.com/logpai/loghub/dd61d0952749ee7963bde24220d1be5ede023033/OpenSSH/OpenSSH_2k.log -o "$RUNNER_TEMP/loghub.log"
+          python import_loghub.py "$RUNNER_TEMP/loghub.log" --output "$RUNNER_TEMP/reproduced.jsonl"
+          cmp "$RUNNER_TEMP/reproduced.jsonl" datasets/loghub-openssh.jsonl
+          rm -f "$RUNNER_TEMP/loghub.log" "$RUNNER_TEMP/reproduced.jsonl"
+          python pipeline.py --input datasets/loghub-openssh.jsonl --database public.sqlite --source-kind public-sanitized | tee acceptance/public-pipeline.json
+          cp datasets/loghub-openssh.provenance.json datasets/LICENSE.loghub.txt acceptance/
+      - name: Run measured synthetic benchmark
+        run: python benchmark.py --output acceptance/benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidence-and-benchmark
+          path: acceptance/
+
+  isolated-wazuh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run isolated manager rule acceptance
+        run: bash tests/wazuh-acceptance.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-wazuh-acceptance
+          path: wazuh-evidence/

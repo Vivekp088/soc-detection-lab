@@ -1,0 +1,17 @@
+{
+  "source_url": "https://github.com/logpai/loghub/blob/dd61d0952749ee7963bde24220d1be5ede023033/OpenSSH/OpenSSH_2k.log",
+  "source_commit": "dd61d0952749ee7963bde24220d1be5ede023033",
+  "source_git_blob": "587f66b1ebf40fd59f385addc69a8b0671f34b9c",
+  "source_sha256": "1e4912727fa88245113d41b16a0cd25ceadba7f931e1c406542885b91254264f",
+  "normalized_sha256": "4d095224d66bab106be3a1546802b2716ae1ab546cb4b039b1764797e79b5f1b",
+  "source_lines": 2000,
+  "retained": 518,
+  "failed": 517,
+  "successful": 1,
+  "excluded": 1482,
+  "unsupported_auth_format": 3,
+  "license": "Loghub research/academic use; attribution and license notice required",
+  "provenance": "public-sanitized",
+  "clock": "Relative elapsed seconds from first retained line, anchored to 2000-01-01T00:00:00Z; original year/timezone unknown; not real UTC",
+  "privacy": "Encounter-order host and host-scoped account aliases; no usernames, IPs, ports, PIDs or raw messages; line-index IDs retained; original source remains public; relative timing and alias linkage are retained."
+}
