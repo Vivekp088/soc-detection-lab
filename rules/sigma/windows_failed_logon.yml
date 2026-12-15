@@ -1,0 +1,17 @@
+title: Windows Failed Logon Observation
+id: 97025114-b8b0-4ee0-a202-5e65fd70e441
+status: experimental
+description: Identifies an individual failed Windows Security logon for analyst context, not proof of attack.
+author: Vivek Patel (AI-assisted project)
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4625
+  condition: selection
+falsepositives:
+  - Mistyped credentials or stale service credentials
+level: low
+references:
+  - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4625

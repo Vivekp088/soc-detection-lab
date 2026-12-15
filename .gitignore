@@ -1,4 +1,10 @@
 __pycache__/
 *.py[cod]
 .venv/
+*.sqlite
+*.sqlite-*
+soc-report/
 soc-review*.json
+private-*
+.ipynb_checkpoints/
+notebooks/*executed.ipynb

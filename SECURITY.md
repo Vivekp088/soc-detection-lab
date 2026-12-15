@@ -1,0 +1,3 @@
+# Security and responsible use
+
+This offline learning project is for authorized, sanitized evidence only. Do not expose the local workbench to a network. Never upload credentials, raw logs, command lines, personal or employer information. The collector is read-only and requires permission to view the Windows Security log. Reports may still reveal timestamps and correlation metadata. Store private outputs outside version control and inspect before sharing. Detection results are review signals, not definitive security verdicts. Report bugs privately through the repository maintainer's available GitHub contact channels.

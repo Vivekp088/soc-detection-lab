@@ -1,8 +1,10 @@
 <div align="center">
 
-# SOC Detection Workbench
+# SOC Detection Workbench · Engineering Edition
 
 **From telemetry to a defensible decision.**
+
+v2.0 · Offline investigation pipeline and analyst learning lab
 
 Windows event analysis · Detection engineering · Analyst workflow
 
@@ -15,6 +17,28 @@ Windows event analysis · Detection engineering · Analyst workflow
 </div>
 
 An independent portfolio project by Vivek Patel, developed with AI assistance. It extends a normalized-event validation exercise into a local browser workbench. The goal is to investigate whether a review-worthy event can be distinguished from incomplete telemetry without overstating what a detector knows.
+
+## Engineering edition v2.0
+
+| Surface | Implementation |
+| --- | --- |
+| [Analyst browser workbench](workbench.py) | Original interactive decision validation |
+| [Evidence pipeline](pipeline.py) | Multi-source normalized JSONL, UTC ordering, deduplication and correlation |
+| [Investigation report](investigate.py) | SQLite evidence links, JSON and printable HTML |
+| [Windows collector](collectors/Export-AuthEvidence.ps1) | Authorized read-only logon metadata, per-export pseudonyms |
+| [SQL exercises](sql/investigation.sql) | Aggregation, joins and window functions |
+| [Jupyter notebook](notebooks/security_analytics.ipynb) | pandas visualization and security analytics |
+| [Sigma](rules/sigma/windows_failed_logon.yml) / [Wazuh](rules/wazuh/local_rules.example.xml) | Experimental individual-event observations |
+| [Learning guide](docs/engineering-v2.md) | Architecture, exercises, tools, deployment references and troubleshooting |
+| [Engineering journal](docs/failure-journal.md) | Verified v1 failure, fix and test evidence |
+
+```sh
+python pipeline.py
+python investigate.py soc.sqlite
+python -m unittest -v
+```
+
+Open soc-report/report.html. The fictional training scenario expects 13 unique events, 2 review signals and 2 data-quality findings. No external dataset, live Wazuh execution or actual endpoint export is claimed. The browser workbench below remains separate from the v2 pipeline. See [provenance and privacy](datasets/README.md) and [security guidance](SECURITY.md).
 
 ## Run the application
 
