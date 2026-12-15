@@ -14,7 +14,11 @@ Windows event analysis · Detection engineering · Analyst workflow
 
 [Guided demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Reference evidence](events.jsonl) · [Portfolio](https://vivekp088.github.io/)
 
+[Launch app](https://vivekp088.github.io/work/soc/) · [Field guide](https://vivekp088.github.io/work/soc/guide.html) · [All applications](https://vivekp088.github.io/apps/)
+
 </div>
+
+Choose **Investigation brief · TXT** to download a dated plain-text snapshot of the current view. Review the evidence before escalating. The disposition and rationale include unsaved edits. Check the file for sensitive details before sharing.
 
 ## Abstract
 
