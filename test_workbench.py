@@ -40,7 +40,7 @@ class HTTPTests(unittest.TestCase):
         cls.thread.join()
     def test_page_and_sample(self):
         with urlopen(self.url + "/") as response:
-            self.assertIn(b"SOC WORKBENCH",response.read())
+            self.assertIn(b"<title>SOC Workbench | Vivek Patel</title>", response.read())
             self.assertIn("frame-ancestors",response.headers["Content-Security-Policy"])
         with urlopen(self.url + "/api/sample") as response:
             self.assertEqual(len(json.load(response)["cases"]),8)
