@@ -1,0 +1,13 @@
+{"id":"W01","time":"2026-01-12T10:00:00Z","source":"windows","host":"host-a","account":"user-a","kind":"auth_failure","image":null,"argument_kind":null}
+{"id":"W02","time":"2026-01-12T10:01:00Z","source":"windows","host":"host-a","account":"user-a","kind":"auth_failure","image":null,"argument_kind":null}
+{"id":"W03","time":"2026-01-12T10:02:00Z","source":"windows","host":"host-a","account":"user-a","kind":"auth_failure","image":null,"argument_kind":null}
+{"id":"W04","time":"2026-01-12T10:03:00Z","source":"windows","host":"host-a","account":"user-a","kind":"auth_success","image":null,"argument_kind":null}
+{"id":"W05","time":"2026-01-12T10:01:00Z","source":"windows","host":"host-b","account":"user-a","kind":"auth_failure","image":null,"argument_kind":null}
+{"id":"W06","time":"2026-01-12T10:05:00Z","source":"windows","host":"host-b","account":null,"kind":"auth_failure","image":null,"argument_kind":null}
+{"id":"S01","time":"2026-01-12T10:04:00Z","source":"sysmon","host":"host-a","account":null,"kind":"process","image":"powershell.exe","argument_kind":"encoded"}
+{"id":"S02","time":"2026-01-12T10:05:00Z","source":"sysmon","host":"host-a","account":null,"kind":"process","image":"powershell.exe","argument_kind":null}
+{"id":"S03","time":"2026-01-12T10:06:00Z","source":"sysmon","host":"host-b","account":null,"kind":"process","image":"editor.exe","argument_kind":"plain"}
+{"id":"L01","time":"2026-01-12T10:00:00Z","source":"linux","host":"host-c","account":"user-b","kind":"auth_failure","image":null,"argument_kind":null}
+{"id":"L02","time":"2026-01-12T10:03:00Z","source":"linux","host":"host-c","account":"user-b","kind":"auth_failure","image":null,"argument_kind":null}
+{"id":"L03","time":"2026-01-12T10:06:00Z","source":"linux","host":"host-c","account":"user-b","kind":"auth_failure","image":null,"argument_kind":null}
+{"id":"L04","time":"2026-01-12T10:07:00Z","source":"linux","host":"host-c","account":"user-b","kind":"auth_success","image":null,"argument_kind":null}

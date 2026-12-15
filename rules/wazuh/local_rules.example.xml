@@ -1,0 +1,9 @@
+<group name="soc_workbench_lab,">
+  <!-- Experimental: normalized JSON lab messages only. Verify ID availability and decoder fields locally. -->
+  <rule id="100210" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="source">^windows$</field>
+    <field name="kind">^auth_failure$</field>
+    <description>SOC Workbench: failed logon observation</description>
+  </rule>
+</group>
