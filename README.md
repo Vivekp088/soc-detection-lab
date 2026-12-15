@@ -1,10 +1,14 @@
 <div align="center">
 
-# Signal Review
+# SOC Detection & Response Lab
+
+Correlate an alert, test a detection rule and hand an incident to the next analyst.
+
+[Work an incident](https://vivekp088.github.io/work/soc/shift.html) · [Local exercise](https://vivekp088.github.io/work/soc/shift.html#bench)
 
 **From telemetry to a defensible decision.**
 
-Analyst command center · Investigation pipeline · Detection engineering lab
+Analyst triage · Incident response · Detection engineering
 
 Windows event analysis · Detection engineering · Analyst workflow
 
@@ -29,7 +33,7 @@ Choose **Investigation brief · TXT** to download a dated plain-text snapshot of
 
 ## Abstract
 
-Signal Review is an offline security operations and detection engineering laboratory for analyzing endpoint and authentication telemetry. I built this project to explore how raw observations become actionable review signals through event normalization, correlation, detection validation and structured investigation. The platform combines a browser-based analyst workbench, a Python evidence pipeline, SQLite, PowerShell collection utilities and Jupyter analytics to examine detection logic, trace findings back to supporting evidence and document data-quality limitations. Its purpose is to develop practical SOC investigation skills while making security analysis reproducible, explainable and grounded in evidence. The included training scenarios use synthetic data; live collection and SIEM integration are separate validation exercises.
+SOC Detection & Response Lab is an offline security operations and detection engineering laboratory for analyzing endpoint and authentication telemetry. I built this project to explore how raw observations become actionable review signals through event normalization, correlation, detection validation and structured investigation. The platform combines a browser-based analyst workbench, a Python evidence pipeline, SQLite, PowerShell collection utilities and Jupyter analytics to examine detection logic, trace findings back to supporting evidence and document data-quality limitations. Its purpose is to develop practical SOC investigation skills while making security analysis reproducible, explainable and grounded in evidence. The included training scenarios use synthetic data; live collection and SIEM integration are separate validation exercises.
 
 ## Browser workflow
 

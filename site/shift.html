@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Incident room · SOC Detection & Response Lab</title>
+    <link rel="stylesheet" href="field.css" />
+    <script defer src="engine.js"></script>
+    <script defer src="shift.js"></script>
+  </head>
+  <body class="field">
+    <header>
+      <a href="index.html">← SOC Detection & Response Lab</a><a href="#bench">Local lab</a
+      ><a href="guide.html#faq">FAQ</a
+      ><a href="https://github.com/Vivekp088/soc-detection-lab">Repository ↗</a>
+    </header>
+    <main>
+      <small>DAY SHIFT / SYNTHETIC EVIDENCE</small>
+      <h1>Work the incident.</h1>
+      <p>
+        Three failed logons, a success and a process on the same host. Should these become one
+        incident? Start with the analyst queue. Keep facts and hypotheses separate.
+      </p>
+      <div class="split">
+        <section>
+          <h2>01 / Analyst queue</h2>
+          <label
+            >Replay
+            <select id="scenario">
+              <option value="reference">Morning shift</option>
+              <option value="missing-account">Incomplete identity</option>
+              <option value="different-host">Two endpoints</option>
+              <option value="duplicate">Duplicate delivery</option>
+            </select></label
+          >
+          <div id="findings" class="list"></div>
+          <output id="quality"></output
+          ><a href="workspace.html">Triage your own normalized JSONL →</a>
+        </section>
+        <section>
+          <h2>02 / Scope the activity</h2>
+          <p id="why"></p>
+          <label><input type="checkbox" id="host" /> Include other events on this host</label>
+          <div class="scroll" tabindex="0" role="region" aria-label="Evidence timeline">
+            <table>
+              <thead>
+                <tr>
+                  <th>UTC</th>
+                  <th>ID</th>
+                  <th>Source</th>
+                  <th>Account</th>
+                  <th>Activity</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <p>
+            Missing identity means the process cannot be attributed to the login from timing alone.
+            Check the host, user and approved change record.
+          </p>
+        </section>
+      </div>
+      <section>
+        <h2>03 / Detection engineering</h2>
+        <p>
+          Replay the sign-ins. Group by source, host and account. Count only failures before a
+          success within the lookback window, then clear that group. Compare with the default 3
+          failures in 5 minutes.
+        </p>
+        <div class="bar">
+          <label
+            >Failures
+            <select id="min">
+              <option>2</option>
+              <option selected>3</option>
+              <option>4</option>
+            </select></label
+          ><label
+            >Minutes
+            <select id="minutes">
+              <option>2</option>
+              <option selected>5</option>
+              <option>10</option>
+            </select></label
+          >
+        </div>
+        <output id="replay"></output>
+        <details>
+          <summary>What changed?</summary>
+          In Morning shift, ten minutes also catches the Linux sequence. Lowering the threshold may
+          add routine retries. This fixture has no verified malicious labels, so alert count alone
+          cannot establish precision.
+        </details>
+      </section>
+      <section>
+        <h2>04 / Incident response handoff</h2>
+        <p>
+          Draft a decision for the selected finding. Switching findings keeps separate drafts until
+          you reload. This exercise records recommendations only.
+        </p>
+        <label
+          >Disposition
+          <select id="decision">
+            <option>Needs context</option>
+            <option>Escalate for investigation</option>
+            <option>Verified expected activity</option>
+          </select></label
+        >
+        <label
+          >Observed facts and gaps<textarea
+            id="facts"
+            maxlength="1600"
+            placeholder="Which event IDs support your decision? What is missing?"
+          ></textarea>
+        </label>
+        <label
+          >Next action and owner<textarea
+            id="action"
+            maxlength="1600"
+            placeholder="Who verifies the activity? What would justify containment? How will you confirm recovery?"
+          ></textarea>
+        </label>
+        <button id="save" class="primary">Export incident brief</button
+        ><output id="msg">Include one supporting event ID and a follow-up action.</output>
+      </section>
+      <section id="bench">
+        <h2>Continue on your machine</h2>
+        <p>
+          From the downloaded repository, run the Python pipeline once in a fresh copy. Open the
+          resulting database in SQLite and match the evidence IDs to the browser timeline.
+        </p>
+        <pre>
+python pipeline.py
+python investigate.py soc.sqlite
+sqlite3 soc.sqlite "SELECT * FROM alert_evidence ORDER BY alert_id;"</pre>
+        <p>
+          <a href="https://github.com/Vivekp088/soc-detection-lab/blob/main/docs/engineering-v2.md"
+            >Windows collection and isolated Wazuh lab</a
+          >
+          ·
+          <a
+            href="https://github.com/Vivekp088/soc-detection-lab/blob/main/rules/sigma/windows_failed_logon.yml"
+            >Sigma observation</a
+          >
+          ·
+          <a href="https://github.com/Vivekp088/soc-detection-lab/blob/main/sql/investigation.sql"
+            >SQL exercises</a
+          >
+          ·
+          <a
+            href="https://github.com/Vivekp088/soc-detection-lab/blob/main/notebooks/security_analytics.ipynb"
+            >Jupyter</a
+          >
+        </p>
+        <p>
+          Document what each individual event rule sees. Compare that with the correlated alert,
+          identify a possible false positive and propose one check for the next shift.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>
