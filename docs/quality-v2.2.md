@@ -1,0 +1,3 @@
+# Investigation workflow quality release
+
+The previous page combined an introduction, demo, architecture and installation in a single scroll. The new command center starts with the queue and moves the narrative into field notes. Drafts are kept per alert in memory, not persisted to storage; exports distinguish saved reviews from drafts. Import accepts bounded normalized JSONL with UTC Z timestamps, up to six fractional digits. Local provenance is unverified. Identical timestamps do not establish a failed-login-before-success sequence; Python and browser now exclude equal-time failures from the triggering evidence. A separate Windows/Wazuh live acceptance exercise is still needed. No real-world accuracy claim.

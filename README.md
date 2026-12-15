@@ -4,7 +4,7 @@
 
 **From telemetry to a defensible decision.**
 
-v2.0 · Offline investigation pipeline and analyst learning lab
+v2.2 · Analyst Command Center and investigation pipeline and analyst learning lab
 
 Windows event analysis · Detection engineering · Analyst workflow
 
@@ -20,9 +20,9 @@ Windows event analysis · Detection engineering · Analyst workflow
 
 SOC Detection Workbench is an offline security operations and detection engineering laboratory for analyzing endpoint and authentication telemetry. I built this project to explore how raw observations become actionable review signals through event normalization, correlation, detection validation and structured investigation. The platform combines a browser-based analyst workbench, a Python evidence pipeline, SQLite, PowerShell collection utilities and Jupyter analytics to examine detection logic, trace findings back to supporting evidence and document data-quality limitations. Its purpose is to develop practical SOC investigation skills while making security analysis reproducible, explainable and grounded in evidence. The included training scenarios use synthetic data; live collection and SIEM integration are separate validation exercises.
 
-## Interactive project website
+## Analyst Command Center
 
-The [browser demonstration source](site/index.html) includes a project overview, six executable training scenarios, evidence filters, analyst notes and JSON export. Run it locally with:
+The [Command Center](site/index.html) opens directly into investigations. Import authorized normalized JSONL, inspect full normalized fields, preserve per-alert drafts and export reviews. [Field notes](site/guide.html) separate the engineering story from the tool. Browser imports require explicit UTC Z timestamps with up to six fractional digits; provenance is unverified. The original v1 Python web workbench remains a separate legacy exercise. Run it locally with:
 
 ```sh
 python -m http.server 8080 --bind 127.0.0.1 --directory site

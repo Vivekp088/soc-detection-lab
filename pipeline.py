@@ -101,9 +101,10 @@ def detect(rows):
         if r["kind"]=="auth_failure":
             q.append(r)
         else:
-            if len(q)>=3:
+            earlier=[x for x in q if x["time"] < r["time"]]
+            if len(earlier)>=3:
                 alerts.append({"rule":"SOC-AUTH-001","host":r["host"],"time":r["time"],
-                               "evidence":[x["id"] for x in q]+[r["id"]],
+                               "evidence":[x["id"] for x in earlier]+[r["id"]],
                                "reason":"Repeated failures followed by success; verify context"})
             q.clear()
     return alerts,quality
