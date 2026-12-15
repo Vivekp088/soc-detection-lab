@@ -13,7 +13,7 @@ function showRows(){
  $("page-status").textContent=rows.length?(start+1)+"–"+end+" of "+rows.length+" events":"No matching events";
  $("previous").disabled=page===0;$("next").disabled=end>=rows.length;
  const fragment=document.createDocumentFragment();
- for(const r of rows.slice(start,end)){const tr=el("tr");for(const v of [r.id,r.time,r.source,r.host,r.kind,r.account??"—",r.image??"—",r.argument_kind??"—"])tr.append(el("td",v));fragment.append(tr);}
+ for(const r of rows.slice(start,end)){const tr=el("tr");tr.setAttribute("role","row");const values=[r.id,r.time,r.source,r.host,r.kind,r.account??"—",r.image??"—",r.argument_kind??"—"],labels=["Event","UTC time","Source","Host","Observation","Account","Executable","Category"];for(const [i,v] of values.entries()){const td=el("td",v);td.dataset.label=labels[i];td.setAttribute("role","cell");tr.append(td);}fragment.append(tr);}
  $("rows").replaceChildren(fragment);
 }
 function choose(i){current=i;if(linked){linked=null;page=0;showRows()}syncFocus();const a=report.alerts[i];$("selected").textContent=a.rule+" · "+a.host+" — "+a.reason;$("timeline").replaceChildren();const ids=new Set(a.evidence);for(const r of report.rows.filter(r=>ids.has(r.id)))$("timeline").append(el("li",r.time+" · "+r.id+" · "+r.kind));$("disposition").disabled=$("note").disabled=$("save").disabled=false;const n=drafts.get(i)||notes.get(i)||{disposition:"Open",note:""};$("disposition").value=n.disposition;$("note").value=n.note;for(const [j,b] of Array.from($("queue").children).entries())b.setAttribute("aria-pressed",String(j===i));}
