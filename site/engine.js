@@ -21,14 +21,14 @@ const m=typeof r.time==="string"&&/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\
 if(!m||m[1].startsWith("0000")||!Number.isFinite(Date.parse(m[1]+"Z"))||new Date(m[1]+"Z").toISOString().slice(0,19)!==m[1])throw Error("Use a valid UTC timestamp ending Z");
 return Object.fromEntries(fields.map(k=>[k,k==="time"?m[1]+"."+(m[2]||"").padEnd(6,"0")+"Z":r[k]]));}
 function importJSONL(text){if(typeof text!=="string"||new TextEncoder().encode(text).length>2097152)throw Error("Evidence exceeds 2 MiB");const rows=[];for(const [i,line] of text.replace(/^\uFEFF/,"").split(/\r?\n/).entries()){if(!line.trim())continue;try{rows.push(normalize(JSON.parse(line)));}catch(e){throw Error("Line "+(i+1)+": "+e.message);}}if(!rows.length)throw Error("No evidence");return evaluate(rows,"local","unverified-local");}
-function micros(s){const m=/\.(\d{6})Z$/.exec(s);return Date.parse(s)*1000+(m?Number(m[1].slice(3)):0);}
+function micros(s){const m=/\.(\d{6})Z$/.exec(s);return BigInt(Date.parse(s))*1000n+BigInt(m?Number(m[1].slice(3)):0);}
 function evaluate(records,name,provenance){const unique=new Map();let duplicates=0;
 for(const r of records){if(unique.has(r.id)){if(JSON.stringify(unique.get(r.id))!==JSON.stringify(r))throw Error("Conflicting event ID: "+r.id);duplicates++;}else unique.set(r.id,r);}
 if(unique.size>10000)throw Error("Too many unique events");const rows=[...unique.values()].sort((a,b)=>a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
 const alerts=[],quality=[],history=new Map();
 for(const r of rows){if(r.kind==="process"){const image=(r.image||"").trim().toLowerCase();if(!image||(["powershell.exe","pwsh.exe"].includes(image)&&!["encoded","plain"].includes(r.argument_kind)))quality.push({id:r.id,reason:"Incomplete process metadata"});else if(["powershell.exe","pwsh.exe"].includes(image)&&r.argument_kind==="encoded")alerts.push({rule:"SOC-PROC-001",host:r.host,time:r.time,evidence:[r.id],reason:"Process category requires review"});continue;}
 if(r.account===null){quality.push({id:r.id,reason:"Missing account correlation key"});continue;}
-const key=JSON.stringify([r.source,r.host,r.account]);let q=(history.get(key)||[]).filter(x=>micros(r.time)-micros(x.time)<=300000000);
+const key=JSON.stringify([r.source,r.host,r.account]);let q=(history.get(key)||[]).filter(x=>micros(r.time)-micros(x.time)<=300000000n);
 if(r.kind==="auth_failure")q.push(r);else{q=q.filter(x=>micros(x.time)<micros(r.time));if(q.length>=3)alerts.push({rule:"SOC-AUTH-001",host:r.host,time:r.time,evidence:[...q.map(x=>x.id),r.id],reason:"Repeated failures followed by success; verify context"});q=[];}history.set(key,q);}
 return {scenario:name,provenance,rows,duplicates,alerts,quality};}
 return {analyze,input,scenarios,importJSONL};});
