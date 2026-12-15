@@ -1,6 +1,15 @@
 const pw=require("playwright"),chromium=pw[process.env.TEST_BROWSER||"chromium"];const assert=require("node:assert/strict");
 (async()=>{const browser=await chromium.launch({executablePath:process.env.LOCAL_CHROME||undefined,args:process.env.TEST_BROWSER==="webkit"?[]:["--no-sandbox"]});try{
-const page=await browser.newPage({viewport:{width:1280,height:800}});const errors=[];page.on("pageerror",e=>errors.push(e.message));await page.goto(process.env.SOC_URL||"http://127.0.0.1:8765/");await page.waitForFunction(()=>document.querySelector("#events").textContent==="13");assert.equal(await page.locator("#alerts").textContent(),"2");assert.equal(await page.locator("#quality").textContent(),"2");
+const page=await browser.newPage({viewport:{width:1280,height:800}});const errors=[];page.on("pageerror",e=>errors.push(e.message));await page.goto(process.env.SOC_URL||"http://127.0.0.1:8765/");await page.waitForFunction(()=>document.querySelector("#events").textContent==="13");
+{
+ const pending=page.waitForEvent('download');
+ await page.click('#brief-download');
+ const brief=await pending;
+ const content=require('node:fs').readFileSync(await brief.path(),'utf8');
+ assert.ok(content.startsWith('Investigation brief'));
+ assert.ok(content.includes('UNIQUE EVENTS\n13'));
+}
+assert.equal(await page.locator("#alerts").textContent(),"2");assert.equal(await page.locator("#quality").textContent(),"2");
 await page.locator("#source").selectOption("linux");assert.equal(await page.locator("#rows tr").count(),4);
 await page.locator("#source").selectOption("all");await page.locator("#scenario").selectOption("duplicate");assert.equal(await page.locator("#duplicates").textContent(),"1");await page.locator("#scenario").selectOption("different-host");assert.equal(await page.locator("#alerts").textContent(),"1");await page.locator("#scenario").selectOption("conflict");assert.match(await page.locator("#status").textContent(),/rejected/);assert.equal(await page.locator("#events").textContent(),"—");
 await page.locator("#scenario").selectOption("reference");await page.locator("#note").fill("Draft should survive");await page.locator("#queue button").nth(1).click();await page.locator("#queue button").nth(0).click();assert.equal(await page.locator("#note").inputValue(),"Draft should survive");await page.locator("#note").fill("");await page.locator("#disposition").selectOption("Closed");await page.locator("#save").click();assert.match(await page.locator("#status").textContent(),/rationale/);await page.locator("#note").fill("Verify independent evidence.");await page.locator("#save").click();assert.match(await page.locator("#status").textContent(),/saved/);

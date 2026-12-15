@@ -14,3 +14,33 @@ function keepDraft(){if(current>=0)drafts.set(current,{disposition:$("dispositio
 $("note").addEventListener("input",keepDraft);$("disposition").addEventListener("change",keepDraft);
 $("import").addEventListener("change",async()=>{const file=$("import").files[0];if(!file)return;if((notes.size||drafts.size)&&!confirm("Replace evidence and discard current reviews?")){$("import").value="";return;}const token=++epoch;try{if(file.size>2097152)throw Error("Evidence exceeds 2 MiB");const result=SOC.importJSONL(await file.text());if(token!==epoch)return;clear();render(result);}catch(e){if(token===epoch){$("status").textContent="Import rejected: "+e.message+"; previous evidence retained.";$("status").className="error";}}finally{if(token===epoch)$("import").value="";}});
 run();
+
+
+// Export a point-in-time brief from the same values currently displayed.
+(() => {
+ const trigger = document.createElement('button');
+ trigger.type='button';
+ trigger.id='brief-download';
+ trigger.textContent='Investigation brief · TXT';
+ trigger.className='secondary';
+ document.getElementById('export').after(trigger);
+ const sections=[["provenance", "Evidence source"], ["events", "Unique events"], ["alerts", "Review signals"], ["quality", "Quality findings"], ["duplicates", "Duplicates"], ["selected", "Selected investigation"], ["timeline", "Timeline"], ["disposition", "Current disposition"], ["note", "Analyst draft"], ["issues", "Collection gaps"]];
+ function read(id) {
+  const node=document.getElementById(id);
+  if(node instanceof HTMLSelectElement)return node.selectedOptions[0]?.textContent;
+  if(node.matches('textarea,input'))return node.value;
+  if(node.matches('ol,ul'))return Array.from(node.children,li=>'- '+li.textContent).join('\n');
+  if(node.matches('tbody'))return Array.from(node.rows,row=>Array.from(row.cells,c=>c.textContent).join(' / ')).join('\n');
+  return node.textContent;
+ }
+ trigger.addEventListener('click',()=>{
+  const now=new Date().toISOString();
+  const lines=['Investigation brief',now,'Review the evidence before escalating. The disposition and rationale include unsaved edits.'];
+  for(const [id,label] of sections)lines.push('',label.toUpperCase(),read(id)?.trim()||'—');
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));
+  link.download='soc-'+now.slice(0,10)+'.txt';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+ });
+})();
