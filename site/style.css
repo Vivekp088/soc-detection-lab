@@ -11,3 +11,16 @@
 .skip-link{position:absolute;left:12px;top:12px;z-index:5;background:var(--teal);color:var(--bg);padding:10px;transform:translateY(-200%)}.skip-link:focus{transform:none}input[type=search]{font:inherit;color:var(--ink);background:#17273a;border:1px solid #527089;border-radius:6px;padding:9px;width:100%;max-width:420px}input:focus-visible,.scroll:focus-visible,main:focus-visible{outline:3px solid var(--warn);outline-offset:3px}.console h2{font-size:1.05rem;letter-spacing:0;margin:20px 0 12px}.console .workarea h2{margin:0 0 12px}#page-status{font-size:.85rem;color:var(--muted)}
 
 pre:focus-visible{outline:3px solid var(--warn);outline-offset:3px}
+
+#faq{scroll-margin-top:90px}#faq details{padding:14px 0;border-top:1px solid var(--line)}#faq summary{cursor:pointer;font-weight:700}#faq code{white-space:normal;overflow-wrap:anywhere}header .brand{margin-right:auto}header{flex-wrap:wrap}header a{overflow-wrap:anywhere}
+
+.console-top .brand{font-size:1.3rem;letter-spacing:-.03em}
+.console-top .brand:before{content:"◉";color:var(--teal);margin-right:.6em}
+.casefile{border-left:3px solid var(--teal);background:#102a34;padding:15px 19px;margin:16px 0 22px;border-radius:0 9px 9px 0}
+.casefile summary{font-weight:700;cursor:pointer;color:#b3f4eb}
+.intro{max-width:52ch;color:#c3d2df}
+#case-count{font:13px monospace;color:var(--teal)}
+#focus-events{margin-bottom:14px}
+#evidence{scroll-margin-top:95px}
+#all-events[hidden]{display:none}
+

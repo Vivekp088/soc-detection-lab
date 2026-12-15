@@ -1,6 +1,6 @@
 <div align="center">
 
-# SOC Detection Workbench · Engineering Edition
+# Signal Review
 
 **From telemetry to a defensible decision.**
 
@@ -12,19 +12,26 @@ Windows event analysis · Detection engineering · Analyst workflow
 ![Dependencies](https://img.shields.io/badge/Dependencies-standard%20library-2ea44f)
 [![Checks](https://github.com/Vivekp088/soc-detection-lab/actions/workflows/checks.yml/badge.svg)](https://github.com/Vivekp088/soc-detection-lab/actions/workflows/checks.yml)
 
-[Guided demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Reference evidence](events.jsonl) · [Portfolio](https://vivekp088.github.io/)
+[Guided demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Reference evidence](events.jsonl)
 
-[Launch app](https://vivekp088.github.io/work/soc/) · [Field guide](https://vivekp088.github.io/work/soc/guide.html) · [All applications](https://vivekp088.github.io/apps/)
+
+Investigate a sign-in sequence and decide whether the available evidence supports escalation.
+
+[Open interactive demo](https://vivekp088.github.io/work/soc/) · [Getting started](https://vivekp088.github.io/work/soc/guide.html) · [FAQ](https://vivekp088.github.io/work/soc/guide.html#faq)
 
 </div>
+
+### Run locally
+
+The browser app ships in `site/` with its own data, styles and scripts. From the repository root, run `python -m http.server 8080 --bind 127.0.0.1 --directory site` and open [localhost:8080](http://127.0.0.1:8080/). Use `python3` if needed. No account, cloud service or build is required. Stop the server with Ctrl+C. Work stays in the tab, so export before refreshing.
 
 Choose **Investigation brief · TXT** to download a dated plain-text snapshot of the current view. Review the evidence before escalating. The disposition and rationale include unsaved edits. Check the file for sensitive details before sharing.
 
 ## Abstract
 
-SOC Detection Workbench is an offline security operations and detection engineering laboratory for analyzing endpoint and authentication telemetry. I built this project to explore how raw observations become actionable review signals through event normalization, correlation, detection validation and structured investigation. The platform combines a browser-based analyst workbench, a Python evidence pipeline, SQLite, PowerShell collection utilities and Jupyter analytics to examine detection logic, trace findings back to supporting evidence and document data-quality limitations. Its purpose is to develop practical SOC investigation skills while making security analysis reproducible, explainable and grounded in evidence. The included training scenarios use synthetic data; live collection and SIEM integration are separate validation exercises.
+Signal Review is an offline security operations and detection engineering laboratory for analyzing endpoint and authentication telemetry. I built this project to explore how raw observations become actionable review signals through event normalization, correlation, detection validation and structured investigation. The platform combines a browser-based analyst workbench, a Python evidence pipeline, SQLite, PowerShell collection utilities and Jupyter analytics to examine detection logic, trace findings back to supporting evidence and document data-quality limitations. Its purpose is to develop practical SOC investigation skills while making security analysis reproducible, explainable and grounded in evidence. The included training scenarios use synthetic data; live collection and SIEM integration are separate validation exercises.
 
-## Analyst Command Center
+## Browser workflow
 
 The [Command Center](site/index.html) opens directly into investigations. Import authorized normalized JSONL, inspect full normalized fields, preserve per-alert drafts and export reviews. [Field notes](site/guide.html) separate the engineering story from the tool. Browser imports require explicit UTC Z timestamps with up to six fractional digits; provenance is unverified. The original v1 Python web workbench remains a separate legacy exercise. Run it locally with:
 
@@ -34,7 +41,7 @@ python -m http.server 8080 --bind 127.0.0.1 --directory site
 
 Visit http://127.0.0.1:8080. The browser engine is tested against the Python pipeline. The portfolio website mirror is published separately after release verification.
 
-## Engineering edition v2.0
+## Components and design
 
 | Surface | Implementation |
 | --- | --- |
