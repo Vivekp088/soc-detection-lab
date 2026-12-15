@@ -9,7 +9,7 @@ if (!$IsWindows) { throw 'Windows required' }
 # Ephemeral keyed pseudonyms: comparable within one export, not across runs.
 $key=[Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
 $hmac=[Security.Cryptography.HMACSHA256]::new($key)
-function Alias([string]$Value,[string]$Prefix) {
+function Get-EvidenceAlias([string]$Value,[string]$Prefix) {
     if ([string]::IsNullOrWhiteSpace($Value) -or $Value -eq '-') { return $null }
     $bytes=[Text.Encoding]::UTF8.GetBytes($Prefix+':'+$Value.ToUpperInvariant())
     $Prefix+'-'+[Convert]::ToHexString($hmac.ComputeHash($bytes)).Substring(0,24).ToLowerInvariant()
@@ -20,9 +20,9 @@ try {
         [xml]$xml=$event.ToXml()
         $account=@($xml.Event.EventData.Data | Where-Object Name -eq 'TargetUserName' | ForEach-Object { $_.'#text' }) | Select-Object -First 1
         $domain=@($xml.Event.EventData.Data | Where-Object Name -eq 'TargetDomainName' | ForEach-Object { $_.'#text' }) | Select-Object -First 1
-        $hostAlias=Alias $event.MachineName 'host'
+        $hostAlias=Get-EvidenceAlias $event.MachineName 'host'
         if (!$hostAlias) { throw 'Missing host evidence' }
-        $accountAlias=if ($account -and $account -ne '-') { Alias "$domain\$account" 'acct' } else { $null }
+        $accountAlias=if ($account -and $account -ne '-') { Get-EvidenceAlias "$domain\$account" 'acct' } else { $null }
         [ordered]@{id=("win-"+$event.RecordId);time=$event.TimeCreated.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.ffffffZ');source='windows';host=$hostAlias;account=$accountAlias;kind=$(if($event.Id -eq 4625){'auth_failure'}else{'auth_success'});image=$null;argument_kind=$null} | ConvertTo-Json -Compress
     }
     $bytes=[Text.Encoding]::UTF8.GetBytes(($lines -join "`n")+"`n")
