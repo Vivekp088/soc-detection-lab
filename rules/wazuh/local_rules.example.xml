@@ -1,9 +1,21 @@
 <group name="soc_workbench_lab,">
-  <!-- Experimental: normalized JSON lab messages only. Verify ID availability and decoder fields locally. -->
+  <!-- Single-event observations, not the Python multi-event correlation rule. -->
   <rule id="100210" level="3">
     <decoded_as>json</decoded_as>
     <field name="source">^windows$</field>
     <field name="kind">^auth_failure$</field>
-    <description>SOC Workbench: failed logon observation</description>
+    <description>SOC Workbench: Windows failed logon observation</description>
+  </rule>
+  <rule id="100211" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="source">^linux$</field>
+    <field name="kind">^auth_failure$</field>
+    <description>SOC Workbench: Linux failed logon observation</description>
+  </rule>
+  <rule id="100212" level="1">
+    <decoded_as>json</decoded_as>
+    <field name="source">^linux$</field>
+    <field name="kind">^auth_success$</field>
+    <description>SOC Workbench: Linux successful logon context</description>
   </rule>
 </group>

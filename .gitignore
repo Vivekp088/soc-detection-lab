@@ -8,3 +8,8 @@ soc-review*.json
 private-*
 .ipynb_checkpoints/
 notebooks/*executed.ipynb
+
+# Generated acceptance evidence
+acceptance/
+wazuh-evidence/
+accessibility-*.json

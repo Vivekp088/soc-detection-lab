@@ -4,7 +4,7 @@
 
 **From telemetry to a defensible decision.**
 
-v2.2 · Analyst Command Center and investigation pipeline and analyst learning lab
+Analyst command center · Investigation pipeline · Detection engineering lab
 
 Windows event analysis · Detection engineering · Analyst workflow
 
@@ -54,7 +54,7 @@ python investigate.py soc.sqlite
 python -m unittest -v
 ```
 
-Open soc-report/report.html. The fictional training scenario expects 13 unique events, 2 review signals and 2 data-quality findings. No external dataset, live Wazuh execution or actual endpoint export is claimed. The browser workbench below remains separate from the v2 pipeline. See [provenance and privacy](datasets/README.md) and [security guidance](SECURITY.md).
+Open soc-report/report.html. The fictional training scenario expects 13 unique events, 2 review signals and 2 data-quality findings. The [public OpenSSH research excerpt](docs/public-evidence.md) has distinct provenance. [Isolated Wazuh acceptance](docs/wazuh-acceptance.md) is tracked by the workflow; native endpoint export remains a separate exercise. The browser workbench below remains separate from the v2 pipeline. See [provenance and privacy](datasets/README.md) and [security guidance](SECURITY.md).
 
 ## Run the application
 
@@ -124,7 +124,7 @@ python -m unittest -v
 
 ## Scope and limitations
 
-This is an offline educational application for synthetic normalized data, not a SIEM or production incident-management system. It does not execute commands, collect live logs, parse command lines or estimate operational detection rates. Case notes are tab-local until explicitly exported. The service is intended for loopback only. A clear result means this specific rule does not apply, not that the host is safe.
+This is an offline educational application for synthetic and authorized normalized data, not a SIEM or production incident-management system. It does not execute commands, collect live logs, parse command lines or estimate operational detection rates. Case notes are tab-local until explicitly exported. The service is intended for loopback only. A clear result means this specific rule does not apply, not that the host is safe.
 
 The separate [Windows/Wazuh lab summary](https://github.com/Vivekp088/Vivekp088/blob/main/work/security-lab.md) documents the earlier private experiment. Live integration must be validated separately.
 
