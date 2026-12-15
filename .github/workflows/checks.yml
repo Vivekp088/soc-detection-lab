@@ -20,6 +20,7 @@ jobs:
         with:
           node-version: '22'
       - run: python -m unittest -v
+      - run: node sample-library.test.cjs
       - run: python pipeline.py
       - run: python investigate.py soc.sqlite
       - uses: actions/upload-artifact@v4
