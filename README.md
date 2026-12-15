@@ -16,7 +16,9 @@ Windows event analysis · Detection engineering · Analyst workflow
 
 </div>
 
-An independent portfolio project by Vivek Patel, developed with AI assistance. It extends a normalized-event validation exercise into a local browser workbench. The goal is to investigate whether a review-worthy event can be distinguished from incomplete telemetry without overstating what a detector knows.
+## Abstract
+
+SOC Detection Workbench is an offline security operations and detection engineering laboratory for analyzing endpoint and authentication telemetry. I built this project to explore how raw observations become actionable review signals through event normalization, correlation, detection validation and structured investigation. The platform combines a browser-based analyst workbench, a Python evidence pipeline, SQLite, PowerShell collection utilities and Jupyter analytics to examine detection logic, trace findings back to supporting evidence and document data-quality limitations. Its purpose is to develop practical SOC investigation skills while making security analysis reproducible, explainable and grounded in evidence. The included training scenarios use synthetic data; live collection and SIEM integration are separate validation exercises.
 
 ## Engineering edition v2.0
 
