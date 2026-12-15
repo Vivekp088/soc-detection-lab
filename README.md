@@ -136,3 +136,7 @@ This is an offline educational application for synthetic and authorized normaliz
 The separate [Windows/Wazuh lab summary](https://github.com/Vivekp088/Vivekp088/blob/main/work/security-lab.md) documents the earlier private experiment. Live integration must be validated separately.
 
 [MITRE ATT&CK T1059.001](https://attack.mitre.org/techniques/T1059/001/) · [Guided walkthrough](docs/demo.md)
+
+## Evidence library
+
+Open [site/datasets.html](site/datasets.html) using the local web server. Choose 13, 1,040 or 7,800 synthetic events, download JSONL, or use the recorded Loghub excerpt. The larger sets repeat isolated reference cases with unique identifiers and time offsets; they are throughput exercises, not accuracy benchmarks. The page includes an import tutorial and schema example. Run `node sample-library.test.cjs` to validate generated files.

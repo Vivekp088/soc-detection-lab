@@ -71,3 +71,6 @@ $("focus-events").onclick=()=>{
 };
 $("all-events").onclick=()=>{linked=null;page=0;showRows();syncFocus();$("search").focus()};
 
+
+// Deep-link only to explicitly named synthetic teaching datasets.
+{const name=new URLSearchParams(location.search).get("sample");if(name&&Object.hasOwn(SampleEvidence.sizes,name)){clear();const r=SOC.importJSONL(SampleEvidence.get(name));r.provenance="synthetic";render(r);$("scenario").value="local";$("status").textContent="Loaded synthetic dataset: "+name+". Review evidence before drawing conclusions.";}}
