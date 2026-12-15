@@ -1,0 +1,3 @@
+{"id":"DEMO-1","event":1,"image":"pwsh.exe","argument_kind":"encoded"}
+{"id":"DEMO-2","event":1,"image":"powershell.exe","argument_kind":null}
+{"id":"DEMO-3","event":3,"image":"editor.exe","argument_kind":"plain"}

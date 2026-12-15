@@ -1,41 +1,91 @@
-# SOC detection lab
-**Vivek Patel · Windows event analysis · Detection validation · Python**
+<div align="center">
 
-Can a rule distinguish a review-worthy process event from incomplete telemetry? This lab reproduces the reasoning behind my private Windows and Wazuh exercise with eight invented records. No command lines, host identifiers, credentials, or raw event exports are included.
+# SOC Detection Workbench
 
-## Run and inspect
+**From telemetry to a defensible decision.**
 
-Use Python 3.10+ from this folder. No packages or elevated privileges are needed.
+Windows event analysis · Detection engineering · Analyst workflow
+
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Dependencies](https://img.shields.io/badge/Dependencies-standard%20library-2ea44f)
+[![Checks](https://github.com/Vivekp088/soc-detection-lab/actions/workflows/checks.yml/badge.svg)](https://github.com/Vivekp088/soc-detection-lab/actions/workflows/checks.yml)
+
+[Guided demo](docs/demo.md) · [Architecture](docs/architecture.md) · [Reference evidence](events.jsonl) · [Portfolio](https://vivekp088.github.io/)
+
+</div>
+
+An independent portfolio project by Vivek Patel, developed with AI assistance. It extends a normalized-event validation exercise into a local browser workbench. The goal is to investigate whether a review-worthy event can be distinguished from incomplete telemetry without overstating what a detector knows.
+
+## Run the application
+
+Clone the repository and use Python 3.10 or later. No packages, admin rights or external services are required.
+
+```sh
+git clone https://github.com/Vivekp088/soc-detection-lab.git
+cd soc-detection-lab
+python workbench.py
+```
+
+Open **http://127.0.0.1:8765**. Use the reference scenario or import an example JSONL file. Stop the local server with Ctrl+C. Use `--port 8766` if needed.
+
+## What the workbench does
+
+| Capability | Engineering purpose |
+| --- | --- |
+| Evidence import | Reject malformed, oversized or duplicate normalized records |
+| Three-state classification | Keep unknown telemetry distinct from clear results |
+| Baseline comparison | Evaluate both policies against optional hand-labeled expectations |
+| Investigation queue | Filter cases, inspect reasons and record analyst dispositions |
+| Review export | Preserve machine decisions and human notes separately |
+| Local HTTP API | Reuse Python logic through a browser without external services |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[JSONL evidence] --> B[Schema validation]
+  B --> C[Detection rule]
+  B --> D[Baseline]
+  C --> E[Report]
+  D --> E
+  E --> F[Analyst dashboard]
+  F --> G[Review export]
+```
+
+Read the [full architecture and API contract](docs/architecture.md) for boundaries and design choices.
+
+## Reproducible engineering case study
+
+The original reference set contains eight invented records. A baseline that looks only at the argument category disagrees with five of the eight expected outcomes. The revised classifier checks event type first, then executable scope, then the supplied category.
+
+| Measure | Baseline | Revised |
+| --- | ---: | ---: |
+| Agreement with fixture labels | 3/8 | 8/8 |
+| Mismatches | 5 | 0 |
+
+Expected revised output: **2 reviews, 3 clear results, 3 unknowns**. These numbers describe only the reference fixture; they are not real-world accuracy or detection rates.
 
 ```sh
 python validate.py
 python -m unittest -v
 ```
 
-[Inputs](events.jsonl) · [Decision logic](validate.py) · [Regression tests](test_lab.py) · [Recorded output](results.json)
+[Original validation harness](validate.py) · [Recorded result](results.json) · [Original regression tests](test_lab.py) · [Workbench tests](test_workbench.py)
 
-## The failure I can reproduce
+## Technologies and skills
 
-The baseline in the tests looks only at the argument category. It disagrees with **5 of 8** expected outcomes. A04 belongs to an unrelated application. A07 is a different event type. A05, A06 and A08 lack usable information. Treating those as ordinary binary decisions hides data-quality problems.
-
-The revised logic checks event type first, normalizes the executable basename, then evaluates the supplied category. It produces **2 reviews, 3 clear results and 3 unknowns**, matching all eight expectations. A clear result means this particular rule does not apply. It says nothing about the safety of the host.
-
-## Data contract and triage
-
-| Field | Meaning |
+| Technology | Application |
 | --- | --- |
-| id | Unique synthetic case identifier. Duplicate IDs invalidate the run. |
-| event | Integer Sysmon event type. Process creation is 1. |
-| image | Pre-extracted executable basename. Paths have already been removed. |
-| argument_kind | Upstream label. Missing or unsupported values require a data-quality review for in-scope processes. |
-| expected | Hand-labeled test oracle, excluded from classification. |
+| Python | Normalization contract, deterministic rule evaluation, HTTP server |
+| HTML/CSS/JavaScript | Responsive analyst interface, filters, case review, export |
+| JSON/JSONL | Portable evidence and review formats |
+| GitHub Actions | Cross-platform regression checks |
+| Sysmon/Wazuh concepts | Event semantics, collection boundaries and detection validation |
 
-For a review, confirm the time window, initiating account, parent process and expected administrative work. Correlate independent evidence before escalating. For unknowns, check collection and field mapping before tuning the rule. Document the reason for closure and what was missing.
+## Scope and limitations
 
-## What this proves
+This is an offline educational application for synthetic normalized data, not a SIEM or production incident-management system. It does not execute commands, collect live logs, parse command lines or estimate operational detection rates. Case notes are tab-local until explicitly exported. The service is intended for loopback only. A clear result means this specific rule does not apply, not that the host is safe.
 
-The public harness tests normalized decisions. It does not exercise Wazuh ingestion, parse command lines, or estimate production detection rates. My [private lab summary](https://github.com/Vivekp088/Vivekp088/blob/main/work/security-lab.md) describes the Docker environment, Wazuh rule and Sigma work separately.
+The separate [Windows/Wazuh lab summary](https://github.com/Vivekp088/Vivekp088/blob/main/work/security-lab.md) documents the earlier private experiment. Live integration must be validated separately.
 
-Next validation would compare a Windows source record to its normalized fields and manager alert, then check the Sigma translation independently. A mismatch should be attributed to collection, normalization or rule logic before changing thresholds.
-
-[MITRE ATT&CK T1059.001](https://attack.mitre.org/techniques/T1059/001/) · [Portfolio](https://github.com/Vivekp088)
+[MITRE ATT&CK T1059.001](https://attack.mitre.org/techniques/T1059/001/) · [Guided walkthrough](docs/demo.md)
