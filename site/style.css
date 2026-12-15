@@ -9,3 +9,5 @@
 
 /* Keyboard navigation and compact evidence controls. */
 .skip-link{position:absolute;left:12px;top:12px;z-index:5;background:var(--teal);color:var(--bg);padding:10px;transform:translateY(-200%)}.skip-link:focus{transform:none}input[type=search]{font:inherit;color:var(--ink);background:#17273a;border:1px solid #527089;border-radius:6px;padding:9px;width:100%;max-width:420px}input:focus-visible,.scroll:focus-visible,main:focus-visible{outline:3px solid var(--warn);outline-offset:3px}.console h2{font-size:1.05rem;letter-spacing:0;margin:20px 0 12px}.console .workarea h2{margin:0 0 12px}#page-status{font-size:.85rem;color:var(--muted)}
+
+pre:focus-visible{outline:3px solid var(--warn);outline-offset:3px}
