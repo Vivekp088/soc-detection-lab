@@ -17,6 +17,13 @@ const assert = require("node:assert/strict");
         const [d] = await Promise.all([p.waitForEvent("download"), p.click(selector)]);
         assert(await d.path());
       };
+      await p.goto(new URL("datasets.html", process.env.SOC_URL || "http://127.0.0.1:8765/").href);
+      for (const width of [320, 601, 768, 920, 1024, 1440]) {
+        await p.setViewportSize({ width, height: 740 });
+        assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+          [...document.querySelectorAll("td")].every(td => td.scrollWidth <= td.clientWidth + 1)), "Dataset overflow at " + width);
+      }
+      await p.setViewportSize({ width: 320, height: 740 });
       await p.goto(new URL("shift.html", process.env.SOC_URL || "http://127.0.0.1:8765/").href);
       assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await p.selectOption("#minutes", "10");
