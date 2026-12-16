@@ -4,7 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p wazuh-evidence
 image=wazuh/wazuh-manager:4.14.11
-docker pull "$image"
+# On shared runners, retry public pulls with a fresh anonymous client config.
+if ! docker pull "$image"; then
+  config=$(mktemp -d)
+  trap 'rm -rf "$config"' EXIT
+  docker --config "$config" pull "$image"
+fi
 docker image inspect --format '{{json .RepoDigests}}' "$image" > wazuh-evidence/image-digests.json
 timeout 240 docker run --rm -i --network none --entrypoint /bin/bash \
   --mount "type=bind,source=$PWD/rules/wazuh/local_rules.example.xml,target=/tmp/soc-rules.xml,readonly" \
