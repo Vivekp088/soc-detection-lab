@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Incident desk · Vivek Patel</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          16px/1.52 system-ui,
+          sans-serif;
+        background: var(--paper);
+        color: var(--ink);
+        overflow-wrap: anywhere;
+      }
+      button,
+      select,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+        background: var(--sheet);
+        border: 1px solid var(--line);
+        padding: 0.66em 0.9em;
+        border-radius: 6px;
+        max-width: 100%;
+        min-width: 0;
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      button {
+        font-weight: 650;
+      }
+      button:hover,
+      a:hover {
+        filter: brightness(0.91);
+        text-decoration: underline;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 4px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0.2em 0 0.7em;
+      }
+      h1,
+      h2 {
+        line-height: 1.15;
+        letter-spacing: -0.035em;
+      }
+      h1 {
+        font-size: clamp(26px, 4vw, 46px);
+      }
+      .row,
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      nav {
+        padding: 16px 4vw;
+        justify-content: space-between;
+        font-size: 14px;
+      }
+      nav strong {
+        font-size: 19px;
+      }
+      .primary {
+        background: var(--accent);
+        color: var(--inverse);
+        border-color: transparent;
+      }
+      main {
+        width: min(92%, 1280px);
+        margin: 3vw auto;
+      }
+      small,
+      .tag {
+        font:
+          600 12px/1.6 ui-monospace,
+          monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      textarea {
+        width: 100%;
+      }
+      section,
+      aside,
+      article,
+      div,
+      form {
+        min-width: 0;
+      }
+      summary {
+        padding: 12px 0;
+        font-weight: bold;
+      }
+      :focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+      .scroll {
+        overflow: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        text-align: left;
+      }
+      td,
+      th {
+        padding: 10px;
+        border-bottom: 1px solid var(--line);
+      }
+      @media (max-width: 600px) {
+        nav {
+          font-size: 13px;
+        }
+        nav .row {
+          gap: 10px;
+        }
+        button {
+          font-size: 14px;
+          min-height: 44px;
+        }
+        main {
+          margin: 20px auto;
+        }
+      }
+      :root {
+        --paper: #101821;
+        --sheet: #202e3d;
+        --line: #415567;
+        --ink: #f0f4fa;
+        --accent: #ffca72;
+        --inverse: #13202d;
+        color-scheme: dark;
+      }
+      nav {
+        border-bottom: 1px solid var(--line);
+      }
+      nav strong:before {
+        content: "◈ ";
+        color: var(--accent);
+      }
+      main {
+        display: grid;
+        grid-template-columns: 31% 1fr;
+        max-width: 1110px;
+        border: 1px solid var(--line);
+      }
+      aside,
+      section {
+        padding: clamp(16px, 3vw, 40px);
+      }
+      aside {
+        background: #1b2836;
+      }
+      h1 {
+        font-size: 32px;
+        margin: 0.4em 0 0;
+      }
+      small,
+      dt {
+        color: #ffce80;
+      }
+      h2 {
+        font-size: clamp(25px, 3vw, 38px);
+        margin: 12px 0;
+      }
+      h3 {
+        margin-top: 26px;
+      }
+      .rail {
+        max-height: 58vh;
+        overflow: auto;
+      }
+      .rail button {
+        display: block;
+        text-align: left;
+        width: 100%;
+        border: none;
+        border-left: 3px solid #465c70;
+        border-radius: 0;
+        padding: 18px 12px;
+        background: transparent;
+      }
+      .rail button[aria-pressed="true"],
+      button[aria-pressed="true"] {
+        background: #30465c;
+        border-color: #ffca72;
+      }
+      dl {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        justify-content: space-between;
+        padding: 16px 0;
+        border-block: 1px solid var(--line);
+      }
+      dd {
+        margin: 0;
+        font-family: monospace;
+      }
+      p {
+        color: #bfcfe1;
+        margin: 12px 0;
+      }
+      textarea {
+        display: block;
+        margin: 8px 0 16px;
+      }
+      label {
+        display: block;
+        margin-top: 16px;
+      }
+      input {
+        margin: 12px 0;
+      }
+      @media (max-width: 720px) {
+        main {
+          display: block;
+        }
+        .rail {
+          display: flex;
+          max-height: none;
+          scroll-snap-type: x mandatory;
+        }
+        .rail button {
+          min-width: 185px;
+          scroll-snap-align: start;
+          padding: 10px;
+        }
+        aside h1 {
+          display: none;
+        }
+        .rail button[aria-pressed="true"] {
+          border-bottom: 2px solid var(--accent);
+        }
+        aside p {
+          margin: 4px 0;
+        }
+        dl {
+          gap: 12px;
+        }
+      }
+    </style>
+    <script defer src="engine.js"></script>
+    <script defer src="case.js"></script>
+  </head>
+  <body>
+    <nav>
+      <strong>Incident desk</strong>
+      <div class="row">
+        <a href="shift.html">Rule replay</a><a href="datasets.html">Datasets</a><a href="./">All tools</a
+        ><a href="https://vivekp088.github.io/apps/">Portfolio</a>
+      </div>
+    </nav>
+    <div id="root"></div>
+  </body>
+</html>
