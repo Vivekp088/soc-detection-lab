@@ -13,3 +13,13 @@ notebooks/*executed.ipynb
 acceptance/
 wazuh-evidence/
 accessibility-*.json
+
+# Local configuration and generated development files
+.env
+.env.*
+!.env.example
+.DS_Store
+.pytest_cache/
+.coverage
+htmlcov/
+node_modules/
