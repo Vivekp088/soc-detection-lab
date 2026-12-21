@@ -69,6 +69,13 @@ const assert = require("node:assert/strict");
       assert.equal(await page.locator("#progress").textContent(), "Lesson 1 of 3");
     }
     await page.setViewportSize({ width: 1280, height: 800 });
+    for (const [name, count] of [["practice", 1040], ["large", 7800]]) {
+      await page.goto(new URL("workspace.html?sample=" + name, process.env.SOC_URL || "http://127.0.0.1:8765/").href);
+      assert.match(await page.innerText(".first-case"), new RegExp(count + " events"));
+      assert.equal(await page.innerText("#events"), String(count));
+      assert.equal(await page.isVisible(".casefile"), false);
+      assert.doesNotMatch(await page.innerText(".first-case"), /13 events|SOC-AUTH-001/);
+    }
     await page.goto(
       new URL("workspace.html", process.env.SOC_URL || "http://127.0.0.1:8765/").href,
     );
@@ -153,6 +160,8 @@ const assert = require("node:assert/strict");
       .locator("#import")
       .setInputFiles({ name: "large.jsonl", mimeType: "text/plain", buffer: Buffer.from(large) });
     await page.waitForFunction(() => document.querySelector("#events").textContent === "250");
+    assert.match(await page.innerText(".first-case"), /250 events/);
+    assert(await page.isHidden(".casefile"));
     assert.equal(await page.locator("#rows tr").count(), 100);
     await page.locator("#next").click();
     assert.equal(await page.locator("#page-status").textContent(), "101–200 of 250 events");
