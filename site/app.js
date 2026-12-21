@@ -3,7 +3,25 @@ const $=id=>document.getElementById(id);
 let linked=null,report=null,current=-1,notes=new Map(),drafts=new Map(),epoch=0,page=0;
 const PAGE_SIZE=100;
 function el(tag,value,cls){const n=document.createElement(tag);n.textContent=value??"";if(cls)n.className=cls;return n;}
-function clear(){linked=null;if($("brief-download"))$("brief-download").disabled=true;page=0;$("search").value="";$("page-status").textContent="";$("previous").disabled=$("next").disabled=true;$("provenance").textContent="No evidence loaded";report=null;current=-1;notes.clear();syncFocus();drafts.clear();$("queue").replaceChildren();$("rows").replaceChildren();$("issues").replaceChildren();$("timeline").replaceChildren();$("selected").textContent="Select a review signal.";for(const id of ["events","alerts","quality","duplicates"])$(id).textContent="—";for(const id of ["disposition","note","save","export"])$(id).disabled=true;$("note").value="";$("disposition").value="Open";}
+function guidance(data) {
+ const panel = document.querySelector(".first-case");
+ const reference = data?.scenario === "reference";
+ document.querySelector(".casefile").hidden = !reference;
+ panel.querySelector("ol").hidden = !data?.alerts.length;
+ const option = $("scenario").querySelector('[value="local"]');
+ option.textContent = data?.sample ? "Practice · " + data.sample : "Imported evidence";
+ $("first-case-title").textContent = data
+   ? (data.scenario === "local" ? option.textContent : $("scenario").selectedOptions[0].textContent)
+   : "Choose evidence";
+ panel.querySelector("p").textContent = data
+   ? data.rows.length + " events · " + data.alerts.length + " review signals · " +
+     data.quality.length + " data issues. " + (data.alerts.length
+       ? "Start with a signal and check its linked events."
+       : "Check the event explorer for gaps before drawing conclusions.")
+   : "Load a valid scenario to begin.";
+ panel.querySelector("li a").textContent = reference ? "Select SOC-AUTH-001" : "Choose a review signal";
+}
+function clear(){guidance(null);linked=null;if($("brief-download"))$("brief-download").disabled=true;page=0;$("search").value="";$("page-status").textContent="";$("previous").disabled=$("next").disabled=true;$("provenance").textContent="No evidence loaded";report=null;current=-1;notes.clear();syncFocus();drafts.clear();$("queue").replaceChildren();$("rows").replaceChildren();$("issues").replaceChildren();$("timeline").replaceChildren();$("selected").textContent="Select a review signal.";for(const id of ["events","alerts","quality","duplicates"])$(id).textContent="—";for(const id of ["disposition","note","save","export"])$(id).disabled=true;$("note").value="";$("disposition").value="Open";}
 function showRows(){
  if(!report)return;
  const query=$("search").value.trim().toLowerCase();
@@ -17,7 +35,7 @@ function showRows(){
  $("rows").replaceChildren(fragment);
 }
 function choose(i){current=i;if(linked){linked=null;page=0;showRows()}syncFocus();const a=report.alerts[i];$("selected").textContent=a.rule+" · "+a.host+" — "+a.reason;$("timeline").replaceChildren();const ids=new Set(a.evidence);for(const r of report.rows.filter(r=>ids.has(r.id)))$("timeline").append(el("li",r.time+" · "+r.id+" · "+r.kind));$("disposition").disabled=$("note").disabled=$("save").disabled=false;const n=drafts.get(i)||notes.get(i)||{disposition:"Open",note:""};$("disposition").value=n.disposition;$("note").value=n.note;for(const [j,b] of Array.from($("queue").children).entries())b.setAttribute("aria-pressed",String(j===i));}
-function render(result){report=result;$("scenario").value=report.scenario;$("provenance").textContent=report.provenance==="synthetic"?"Synthetic training":"Local import / unverified provenance";$("status").textContent="Scenario processed. Review the evidence before drawing conclusions.";$("status").className="";$("events").textContent=report.rows.length;$("alerts").textContent=report.alerts.length;$("quality").textContent=report.quality.length;$("duplicates").textContent=report.duplicates;for(const [i,a] of report.alerts.entries()){const b=el("button",a.rule+" · "+a.host,"queue-item");b.setAttribute("aria-pressed","false");b.addEventListener("click",()=>choose(i));$("queue").append(b);}if(!report.alerts.length)$("queue").append(el("p","No review signals in this scenario."));for(const q of report.quality)$("issues").append(el("li",q.id+" — "+q.reason));$("export").disabled=false;if($("brief-download"))$("brief-download").disabled=false;showRows();syncFocus();if(report.alerts.length)choose(0);}
+function render(result){report=result;$("scenario").value=report.scenario;guidance(report);$("provenance").textContent=report.provenance==="synthetic"?"Synthetic training":"Local import / unverified provenance";$("status").textContent="Scenario processed. Review the evidence before drawing conclusions.";$("status").className="";$("events").textContent=report.rows.length;$("alerts").textContent=report.alerts.length;$("quality").textContent=report.quality.length;$("duplicates").textContent=report.duplicates;for(const [i,a] of report.alerts.entries()){const b=el("button",a.rule+" · "+a.host,"queue-item");b.setAttribute("aria-pressed","false");b.addEventListener("click",()=>choose(i));$("queue").append(b);}if(!report.alerts.length)$("queue").append(el("p","No review signals in this scenario."));for(const q of report.quality)$("issues").append(el("li",q.id+" — "+q.reason));$("export").disabled=false;if($("brief-download"))$("brief-download").disabled=false;showRows();syncFocus();if(report.alerts.length)choose(0);}
 function run(){epoch++;clear();try{render(SOC.analyze($("scenario").value));}catch(e){$("status").textContent=e.message+" — import rejected.";$("status").className="error";}}
 $("scenario").addEventListener("change",()=>{if((notes.size||drafts.size)&&!confirm("Replace evidence and discard current drafts and reviews?")){$("scenario").value=report.scenario;return;}run();});$("source").addEventListener("change",()=>{page=0;showRows();});$("search").addEventListener("input",()=>{page=0;showRows();});$("previous").addEventListener("click",()=>{page--;showRows();});$("next").addEventListener("click",()=>{page++;showRows();});
 $("save").addEventListener("click",()=>{if(current<0)return;const disposition=$("disposition").value,note=$("note").value.trim();if(["Closed","Escalated"].includes(disposition)&&!note){$("status").textContent="A rationale is required for this disposition.";return;}notes.set(current,{disposition,note});drafts.delete(current);syncFocus();$("status").textContent="Review saved in this browser tab.";});
@@ -73,4 +91,4 @@ $("all-events").onclick=()=>{linked=null;page=0;showRows();syncFocus();$("search
 
 
 // Deep-link only to explicitly named synthetic teaching datasets.
-{const name=new URLSearchParams(location.search).get("sample");if(name&&Object.hasOwn(SampleEvidence.sizes,name)){clear();const r=SOC.importJSONL(SampleEvidence.get(name));r.provenance="synthetic";render(r);$("scenario").value="local";$("status").textContent="Loaded synthetic dataset: "+name+". Review evidence before drawing conclusions.";}}
+{const name=new URLSearchParams(location.search).get("sample");if(name&&Object.hasOwn(SampleEvidence.sizes,name)){clear();const r=SOC.importJSONL(SampleEvidence.get(name));r.provenance="synthetic";r.sample=name;render(r);$("scenario").value="local";$("status").textContent="Loaded synthetic dataset: "+name+". Review evidence before drawing conclusions.";}}
