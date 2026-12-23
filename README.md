@@ -2,6 +2,8 @@
 
 # SOC Detection & Response Lab
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/repository-banner-dark.svg"><img src="docs/assets/repository-banner-light.svg" alt="SOC Detection &amp; Response Lab — Alert correlation • Detection validation • Investigation" width="760"></picture>
+
 Correlate an alert, test a detection rule and hand an incident to the next analyst.
 
 [Work an incident](https://vivekp088.github.io/work/soc/shift.html) · [Local exercise](https://vivekp088.github.io/work/soc/shift.html#bench)
@@ -148,3 +150,7 @@ Open [site/datasets.html](site/datasets.html) using the local web server. Choose
 ## Start learning
 
 The public entry page now opens three short interactive beginner lessons using the project's actual teaching fixtures and assessment engine. Each lesson gives a task, optional hint, retry feedback and an explanation. The complete investigation or technician workspace is available separately at `site/workspace.html`; dataset links with existing query parameters still open the full tool. No account, installation, or persistent learning record is required.
+
+## Contributing
+
+See [contribution guidelines](CONTRIBUTING.md) for reproducible changes and validation expectations.
