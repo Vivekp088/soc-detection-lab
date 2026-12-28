@@ -2,6 +2,14 @@
 
 Start with [README.md](README.md), the [architecture](docs/architecture.md) and the [lab guide](docs/wazuh-acceptance.md). Open a focused issue or pull request with the affected workflow, a reproducible example and the expected result.
 
+## Review the workflow
+
+Compare the alert queue with the scope timeline. Inspect cases A05, A06 and A08 in the recorded results.
+
+The eight recorded cases include two for review, three clear and three unknown. All eight match the fixture labels.
+
+[Compare the capture and its source revision](docs/case-study/README.md).
+
 ## Validation before review
 
 Use Python 3.12 and Node 22 where applicable; PowerShell 7 for PowerShell tests. Run the repository's existing checks from its root:

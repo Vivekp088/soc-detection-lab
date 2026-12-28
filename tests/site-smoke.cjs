@@ -94,6 +94,10 @@ const assert = require("node:assert/strict");
       assert.ok(content.startsWith("Investigation brief"));
       assert.ok(content.includes("UNIQUE EVENTS\n13"));
     }
+    for (const [filter, count] of [["gap", 2], ["signal", 5], ["unflagged", 6], ["all", 13]]) {
+      await page.locator("#focus-filter").selectOption(filter);
+      assert.equal(await page.locator("#rows tr").count(), count);
+    }
     await page.locator("#search").fill("host-a");
     assert.equal(await page.locator("#rows tr").count(), 6);
     await page.locator("#search").fill("no-such-event");
