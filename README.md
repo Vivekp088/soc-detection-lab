@@ -2,7 +2,9 @@
 
 # SOC Detection & Response Lab
 
-[**Illustrated case study**](docs/case-study/README.md) · [Open demo](https://vivekp088.github.io/work/soc/shift.html)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/repository-banner-dark.svg"><img src="docs/assets/repository-banner-light.svg" alt="SOC Detection &amp; Response Lab — Alert correlation • Detection validation • Investigation" width="760"></picture>
+
+[**Illustrated case study**](docs/case-study/README.md) · [Contributing](CONTRIBUTING.md) · [Open demo](https://vivekp088.github.io/work/soc/shift.html)
 
 Correlate an alert, test a detection rule and hand an incident to the next analyst.
 
