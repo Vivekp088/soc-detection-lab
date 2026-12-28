@@ -2,6 +2,8 @@
 
 # SOC Detection & Response Lab
 
+[**Illustrated case study**](docs/case-study/README.md) · [Open demo](https://vivekp088.github.io/work/soc/shift.html)
+
 Correlate an alert, test a detection rule and hand an incident to the next analyst.
 
 [Work an incident](https://vivekp088.github.io/work/soc/shift.html) · [Local exercise](https://vivekp088.github.io/work/soc/shift.html#bench)
