@@ -28,7 +28,25 @@ if(unique.size>10000)throw Error("Too many unique events");const rows=[...unique
 const alerts=[],quality=[],history=new Map();
 for(const r of rows){if(r.kind==="process"){const image=(r.image||"").trim().toLowerCase();if(!image||(["powershell.exe","pwsh.exe"].includes(image)&&!["encoded","plain"].includes(r.argument_kind)))quality.push({id:r.id,reason:"Incomplete process metadata"});else if(["powershell.exe","pwsh.exe"].includes(image)&&r.argument_kind==="encoded")alerts.push({rule:"SOC-PROC-001",host:r.host,time:r.time,evidence:[r.id],reason:"Process category requires review"});continue;}
 if(r.account===null){quality.push({id:r.id,reason:"Missing account correlation key"});continue;}
-const key=JSON.stringify([r.source,r.host,r.account]);let q=(history.get(key)||[]).filter(x=>micros(r.time)-micros(x.time)<=300000000n);
-if(r.kind==="auth_failure")q.push(r);else{q=q.filter(x=>micros(x.time)<micros(r.time));if(q.length>=3)alerts.push({rule:"SOC-AUTH-001",host:r.host,time:r.time,evidence:[...q.map(x=>x.id),r.id],reason:"Repeated failures followed by success; verify context"});q=[];}history.set(key,q);}
+const key = JSON.stringify([r.source,r.host,r.account]);
+if (r.kind === "auth_failure") {
+  if (!history.has(key)) history.set(key, []);
+  history.get(key).push(r);
+  continue;
+}
+// Success consumes this key's entire history, so each failure is visited at most once.
+// Keep the inclusive five-minute boundary and exclude simultaneous events.
+const now = micros(r.time);
+const failures = (history.get(key) || []).filter(event => {
+  const age = now - micros(event.time);
+  return age > 0n && age <= 300000000n;
+});
+history.delete(key);
+if (failures.length >= 3) alerts.push({
+  rule:"SOC-AUTH-001", host:r.host, time:r.time,
+  evidence:[...failures.map(event => event.id), r.id],
+  reason:"Repeated failures followed by success; verify context"
+});
+}
 return {scenario:name,provenance,rows,duplicates,alerts,quality};}
 return {analyze,input,scenarios,importJSONL};});
