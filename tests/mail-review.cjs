@@ -42,6 +42,6 @@ test("repeated signals score once, malformed parts remain incomplete",async()=>{
 test("text input extracts links without retaining body",async()=>{
   const result=await inspect(3,"",new File(["Urgent payment https://example.net/private"],"mail.txt"));
   assert.equal(result.mail.score,20);
-  assert.ok(result.indicators.includes("example.net"));
+  assert.deepEqual(Array.from(result.indicators),["example.net"]);
   assert.doesNotMatch(JSON.stringify(result),/\/private/);
 });
