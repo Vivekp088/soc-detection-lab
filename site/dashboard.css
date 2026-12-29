@@ -3,6 +3,8 @@ body{display:block}
 .top{display:flex;position:sticky;top:0;z-index:4;justify-content:space-between;align-items:center;background:#fcfdffed;backdrop-filter:saturate(170%) blur(20px);border:0;border-bottom:1px solid #12233c14;padding:11px max(4%,calc((100vw - 1220px)/2));gap:12px;flex-wrap:nowrap}
 .brand{display:flex;align-items:center;gap:9px;color:#13233e;font-size:17px;font-weight:720;letter-spacing:-.045em;text-decoration:none}
 .brand svg{color:#0868d0}
+.brand>span{display:inline;color:inherit}
+.brand span span{color:inherit}
 #dock{display:flex;gap:3px;background:transparent;padding:0;align-items:center;position:static;flex-wrap:nowrap}
 #dock a{display:flex;align-items:center;gap:6px;color:#374760;border-radius:30px;padding:11px 13px;font-size:14px;box-shadow:none}
 #dock a:hover,#dock a[aria-current]{background:#e6f0ff;color:#004f9f}
@@ -86,5 +88,5 @@ button,a{transition:background-color .18s,color .18s,transform .18s,box-shadow .
 #quick>*:hover,#totals button:hover{transform:translateY(-2px)}
 button:active,#quick>*:active{transform:scale(.975)}
 .page:not([hidden]){animation:pageIn .23s ease-out}
-@keyframes pageIn{from{opacity:.35;transform:translateY(5px)}}
+@keyframes pageIn{from{transform:translateY(5px)}}
 }
