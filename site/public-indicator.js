@@ -1,0 +1,19 @@
+"use strict";
+function publicKind(value){
+  if(typeof value!=="string"||value.length>253||/[\s/\\?#@]/.test(value))return "";
+  if(/^[a-f0-9]{64}$/.test(value))return "hash";
+  if(/^[0-9.]+$/.test(value)){
+    const parts=value.split(".");
+    if(parts.length!==4||!parts.every(x=>/^(0|[1-9]\d{0,2})$/.test(x)&&Number(x)<256))return "";
+    const [a,b,c]=parts.map(Number);
+    if([0,10,127].includes(a)||a>=224||(a===100&&b>=64&&b<=127)||(a===169&&b===254)||
+      (a===172&&b>=16&&b<=31)||(a===192&&(b===168||b===0||b===88&&c===99))||
+      (a===198&&(b===18||b===19||b===51&&c===100))||(a===203&&b===0&&c===113))return "";
+    return "ip";
+  }
+  const labels=value.split("."),tld=labels.at(-1);
+  if(labels.length<2||!/^[a-z]{2,63}$/.test(tld)||
+    ["test","example","invalid","local","localhost","internal","intranet","home","lan","corp","arpa","onion","private","alt"].includes(tld)||
+    !labels.every(x=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(x)))return "";
+  return "host";
+}

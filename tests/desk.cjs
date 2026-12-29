@@ -169,6 +169,34 @@ const engine = process.env.TEST_BROWSER || "chromium";
     await p.selectOption("#kind","Image");
     await p.click("#example");
     await p.getByText(/Unknown or mismatched/).waitFor();
+    await p.click("#demoHash");
+    await p.getByText("EICAR test digest recognized").waitFor();
+    await p.click("#demoLink");
+    assert(await p.isDisabled("#lookup"));
+    await p.click("#demoEmail");
+    assert.match(await p.innerText("#output"),/DMARC failure/);
+    const sent=[];
+    await p.route("**/api/check",async route=>{
+      const indicator=route.request().postData();
+      sent.push(indicator);
+      await route.fulfill({json:{indicator,checked:new Date().toISOString(),
+        results:[{name:"Cloudflare Families",status:"Filter signal",detail:"Test"}]}});
+    });
+    await p.check("#automatic");
+    await p.click('#dock a[href="#overview"]');
+    for(const width of [320,768,1440,1920,2048]){
+      await p.setViewportSize({width,height:900});
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"dashboard "+width);
+    }
+    await p.fill("#paste","https://malware.testcategory.com/secret?private=1");
+    await p.evaluate(()=>document.querySelector("#paste").dispatchEvent(new InputEvent("input",{inputType:"insertFromPaste"})));
+    await p.getByText(/Hold for review · DNS warning/).waitFor();
+    assert.deepEqual(sent,["malware.testcategory.com"]);
+    await p.selectOption("#kind","IP address");
+    await p.fill("#raw","192.168.1.1");
+    await p.click("#run");
+    assert(await p.isDisabled("#lookup"));
+    assert.equal(sent.length,1);
     assert.deepEqual(errors,[]);
     console.log(engine+" desk passed");
   } finally {await browser.close();}

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'; connect-src 'self'">
 <title>Dashboard · SOC Detection &amp; Response Lab</title>
 <link rel="stylesheet" href="operations.css">
-<script defer src="triage.js"></script><script defer src="operations.js"></script><script defer src="lab.js"></script>
+<script defer src="triage.js"></script><script defer src="operations.js"></script><script defer src="public-indicator.js"></script><script defer src="lab.js"></script>
 <link rel="stylesheet" href="dashboard.css">
 <link rel="stylesheet" href="launcher.css">
 <script defer src="launcher.js"></script>
@@ -97,6 +97,12 @@
 </div>
 <div class="page" id="overview">
 <div class="line intro"><div><small>Northline Studio &nbsp; / &nbsp; Tuesday morning</small><h1>Security overview</h1></div><span class="sim">Training shift · 32 employees</span></div>
+<section id="fast">
+<div class="line"><label for="paste">Check an indicator</label><a class="textLink" href="#investigate">Examples &amp; results →</a></div>
+<div class="fastRow"><textarea id="paste" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a link, IPv4, domain, email or SHA-256"></textarea>
+<button class="primary" id="go">Check now</button><button id="choose">Choose file</button><input type="file" id="quickFile" hidden></div>
+<p id="fastMode">Pastes and files are checked locally. Enable automatic public checks in Investigate.</p>
+</section>
 <div class="hero">
 <div><span class="eyebrow">Shift briefing</span><h2 id="briefing"></h2><p id="summaryLine"></p>
 <button id="resume">Continue shift</button> <a href="#replayPanel">Replay shift →</a></div>
@@ -120,24 +126,31 @@
 <section id="replayPanel"><h2>Morning replay</h2><p>Move through the shift to reconstruct the sequence. The queue retains the complete case files.</p><label>Events revealed<input id="clock" type="range" min="1" value="1"></label><div class="line"><button id="play">Play timeline</button><span id="when"></span></div><ol id="replay"></ol></section>
 </div>
 <div class="page" id="investigate" hidden>
-<small>Evidence desk / Local analysis</small><h1>Investigate</h1>
+<small>Evidence desk</small><h1>Investigate</h1>
+<div id="examples" aria-label="Test examples"><strong>Try a check</strong><button id="demoFilter">Filter test</button><button id="demoIP">Public IP</button><button id="demoHash">EICAR hash</button><button id="demoLink">Disguised link</button><button id="demoEmail">Email mismatch</button></div>
+<p id="expected" role="status"></p>
 <div class="split"><section>
 <label>Evidence type<select id="kind"><option>IP address</option><option>Website</option><option>URL</option><option>Email</option><option>File</option><option>Image</option></select></label>
 <label id="upload" hidden>Local file up to 25 MiB<input id="blob" type="file"></label>
 <label><span id="hint">IPv4 address</span><textarea id="raw" rows="4" spellcheck="false"></textarea></label>
 <button id="run" class="primary">Analyze</button> <button id="example">Try example</button> <button id="clear">Clear</button>
-<p>Files and messages stay in memory. No sites are visited. No file is executed or submitted.</p>
-<details><summary>Connect existing provider results</summary>
+<p>Paste or choose a file for an immediate local check. The submitted website is never visited. No files are executed.</p>
+<div class="permission">
+<label><input type="checkbox" id="automatic"> Automatically check approved public indicators on paste or file selection</label>
+<p>For this tab only. A public host goes to Google and Cloudflare, IPv4 to RIPEstat and ARIN, SHA-256 to CIRCL. These services may log requests. Keep private names and sensitive hashes local. Email domains require a separate click.</p>
+<button id="lookup" disabled>Check public sources</button>
+<p id="sharing"></p></div>
+<details><summary>Optional imports &amp; API keys</summary>
+
 <p>Run python reputation.py in the repository with your existing authorized keys. Share only an approved public IPv4, host or SHA-256 after reviewing the provider list. Import report.json here within 24 hours. No keys belong in this form.</p>
 <p>VirusTotal, AbuseIPDB and URLhaus support collection. For other providers, use the same normalized JSON format. Raw vendor exports require mapping first.</p>
 <code>{"indicator":"192.0.2.14","checked":"UTC timestamp","sources":[{"name":"RDAP","status":"unknown","context":{"country":"US","network":"Example"}}]}</code>
-</details>
 <label>Import matching reports<input id="imports" type="file" multiple accept=".json" disabled></label>
-<p id="importMsg" role="status"></p>
+<p id="importMsg" role="status"></p></details>
 </section>
-<section><h2>Combined findings</h2><div id="output" role="status">Choose a sample or enter an indicator.</div>
+<section id="combined"><h2>Combined findings</h2><div id="live" role="status"></div><div id="output" role="status">Choose a sample or enter an indicator.</div>
 <button id="attach" disabled>Attach summary</button><p>Only the displayed summary is copied to the case log. Review it before exporting.</p></section></div>
-<section><h2>Source coverage</h2><p>Collection time refers to the imported snapshot. Country reflects network attribution, not a person's location. Missing reports and zero detections cannot establish safety.</p><div id="coverage"></div></section>
+<section><h2>Additional sources · imports</h2><p>Collection time refers to the imported snapshot. Country reflects network attribution, not a person's location. Missing reports and zero detections cannot establish safety.</p><div id="coverage"></div></section>
 </div>
 <div class="page" id="logs" hidden>
 <small>Historical telemetry / Network</small><h1>Log lab</h1>

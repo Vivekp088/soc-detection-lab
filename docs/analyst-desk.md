@@ -2,6 +2,23 @@
 
 ## Investigate a shift
 
+### Optional hosted checks
+
+The private staging deployment uses a server module. For an equivalent build in
+an empty directory, copy bundle.mjs and enrich.mjs there, run standalone.py with
+that directory's public subfolder as the destination and run node bundle.mjs
+in that directory. The resulting dist/server/index.js requires an authenticated
+owner-only host with HTTP fetch support. Never expose the endpoint publicly.
+The standalone static build alone has local analysis and report imports only.
+
+Paste a public indicator into the dashboard. Local extraction runs first. A manual
+request or the tab-scoped opt-in shares only a host with Cloudflare Families and
+Google Public DNS, an IPv4 with RIPEstat and ARIN, or a SHA-256 with CIRCL.
+Email requires a separate action for up to three displayed domains. The provider
+may log the indicator. Do not use internal data. Neither registration nor DNS
+resolution is a reputation verdict. No URL path analysis or file detonation occurs.
+Use the five built-in controls under Investigate to check the expected behavior.
+
 Open the standalone home page. Use Overview to replay the morning or select an asset.
 In Incidents, check two clues and open Trace. Record a classification, confidence
 and reasoning before selecting a response. Grading checks the action and classification.

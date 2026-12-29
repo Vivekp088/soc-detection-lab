@@ -90,3 +90,32 @@ button:active,#quick>*:active{transform:scale(.975)}
 .page:not([hidden]){animation:pageIn .23s ease-out}
 @keyframes pageIn{from{transform:translateY(5px)}}
 }
+main{max-width:1580px;width:92%;padding-top:clamp(14px,2vw,36px)}
+.top{padding-inline:max(4%,calc((100vw - 1580px)/2))}
+#fast{padding:14px 22px}
+#fast label{font-size:17px;letter-spacing:-.02em}
+.fastRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;margin:10px 0 6px}
+#overview .fastRow button,#fast textarea,#fast p{margin:0}
+#fast textarea{font:16px/1.4 system-ui;min-height:46px;padding:10px 13px;resize:vertical;min-width:0}
+#fast textarea::placeholder{color:#51617a}
+#examples{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px}
+#examples button{margin:0}
+#expected:not(:empty),.permission,.sourceRow{background:#eef5ff;padding:13px;border-radius:14px;margin:10px 0}
+.permission label{display:flex;align-items:center;gap:10px}
+.permission input{margin:0;width:20px;min-height:20px;flex:none;accent-color:#075ab7}
+.permission p,.sourceRow p{margin:6px 0}
+#investigate button:disabled{color:#576579;background:#eef1f5;cursor:default}
+#investigate .split{grid-template-columns:minmax(0,1fr) minmax(0,1.16fr)}
+#raw{font-size:16px}
+#combined{scroll-margin-top:86px}
+#live:not(:empty){border-bottom:1px solid var(--edge);margin-bottom:16px}
+#investigate #lookup:enabled{background:#075eb7;color:white}
+@media(min-width:1450px){#overview .split{grid-template-columns:1fr 1.45fr}.hero{padding:32px 40px}}
+@media(max-width:760px){
+  #fast{padding:14px}
+  .fastRow{grid-template-columns:1fr 1fr}
+  #fast textarea{grid-column:1/-1;min-height:70px}
+  #fast button{padding:9px 5px}
+  #examples button{flex:auto}
+  #investigate input[type=file]{font-size:14px}
+}
