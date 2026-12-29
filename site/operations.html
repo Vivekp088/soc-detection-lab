@@ -127,18 +127,18 @@
 </div>
 <div class="page" id="investigate" hidden>
 <div class="line"><div><small>Evidence desk</small><h1>Investigate</h1></div><a class="textLink" href="#integrations">Settings · Integrations →</a></div>
-<div id="examples" aria-label="Test examples"><strong>Try a check</strong><button id="demoFilter">Filter test</button><button id="demoIP">Public IP</button><button id="demoMailDomain">Email domain</button><button id="demoHash">EICAR hash</button><button id="demoLink">Disguised link</button><button id="demoImpersonation">Lookalike domain</button><button id="demoEmail">Email mismatch</button></div>
+<div id="examples" aria-label="Test examples"><strong>Try a check</strong><button id="demoFilter">Filter test</button><button id="demoIP">Public IP</button><button id="demoMailDomain">Email domain</button><button id="demoHash">EICAR hash</button><button id="demoLink">Disguised link</button><button id="demoImpersonation">Lookalike domain</button><button id="demoEmail">Email mismatch</button><button id="qrExample">QR &amp; text</button><button id="nestedExample">Nested link</button></div>
 <p id="expected" role="status"></p>
 <div class="split"><section>
 <label>Evidence type<select id="kind"><option>IP address</option><option>Website</option><option>URL</option><option>Email</option><option>File</option><option>Image</option><option>Document · PDF or Office</option><option>Bulk · logs or CSV</option></select></label>
 <label>Expected domain · optional, compared locally<input id="trustedDomain" spellcheck="false" placeholder="company.com"></label>
-<label id="upload" hidden>Local file up to 25 MiB<input id="blob" type="file"></label>
+<div id="samplePreview"></div><label id="upload" hidden>Local file up to 25 MiB<input id="blob" type="file"></label>
 <label><span id="hint">IPv4 address</span><textarea id="raw" rows="4" spellcheck="false"></textarea></label>
 <button id="run" class="primary">Analyze</button> <button id="example">Try example</button> <button id="clear">Clear</button>
 <p>Paste or choose a file to analyze locally. Files stay local. Image mode reads QR codes and English text. Email accepts .eml up to 8 MiB. Export spreadsheets as CSV. The submitted site is never visited.</p>
 <div class="permission">
 <label><input type="checkbox" id="automatic" autocomplete="off"> Auto-check public indicators in this tab</label>
-<p>Applies to pastes, file selections and examples. Only a host, public IPv4 or SHA-256 goes to enabled providers. They may log it. Keep sensitive data local. Emails, images, documents, batches and extracted destinations require a separate check.</p>
+<p>Applies to individual pasted or entered hosts, links, IPv4 addresses, hashes and single-indicator examples. Only a host, public IPv4 or SHA-256 goes to enabled providers. They may log it. Keep sensitive data local. Emails, files, images, documents, batches and extracted destinations require a separate check.</p>
 <a href="#integrations">Manage sources</a></div>
 <details id="advanced"><summary>Advanced · Import provider reports</summary>
 <p>Optional. Local checks and connected sources work without imports. Match a previously analyzed indicator using normalized JSON collected within 24 hours. Imported results are unsigned.</p>

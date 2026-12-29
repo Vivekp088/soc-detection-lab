@@ -1,7 +1,7 @@
 // Only a public indicator reaches a fixed provider endpoint. Never fetch the submitted destination.
 async function provider(name, url, parse, accept="application/json",options={}){
   const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),6000);
+  const timer=setTimeout(()=>controller.abort(),name==="SANS ISC"?11000:6000);
   try{
     const response=await fetch(url,{...options,headers:{Accept:accept,...options.headers},redirect:"error",signal:controller.signal,cache:"no-store"});
     if(response.status===429)return {name,status:"Rate limited",detail:"Provider quota reached. Retry later."};

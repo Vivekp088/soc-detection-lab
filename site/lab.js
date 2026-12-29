@@ -93,7 +93,7 @@ function coverage(){
   }
 }
 function clearResults(){
-  for(const key of ["guide","relations","chronology","handoff","picks"])$(key).replaceChildren();
+  for(const key of ["guide","relations","chronology","handoff","picks","samplePreview"])$(key).replaceChildren();
   clearTimeout(checkTimer);activeRequest?.abort();activeRequest=null;
   $("lookup").disabled=true;
   liveData.clear();settings();$("checkNote").textContent="";
@@ -149,6 +149,7 @@ async function analyze(sample,auto=false){
   try{
     if(k===0&&!(raw.split(".").length===4&&raw.split(".").every(x=>/^(0|[1-9]\d{0,2})$/.test(x)&&Number(x)<256)))throw Error("Enter a dotted IPv4 address.");
     if(k===1&&!/^[a-z0-9.-]+$/i.test(raw))throw Error("Use URL mode for paths or credentials.");
+    if(sample?.name==="reader-example.png")$("samplePreview").append(exampleCanvas());
     $("output").textContent=k===5?"Reading image locally · QR and English OCR may take a minute…":"Extracting evidence…";
     const result=await Evidence.inspect(k,raw,file,$("trustedDomain").value.trim());
     if(id!==version)return;
@@ -156,7 +157,7 @@ async function analyze(sample,auto=false){
     item=result;prepareStudio(k);summarize();
     const eligible=result.indicators.filter(publicKind);
 
-    if(auto&&$("automatic").checked&&(k<3||k===4&&!file)&&eligible.length===1)lookupPublic();
+    if(auto&&$("automatic").checked&&(k<3||k===4&&!file)&&eligible.length===1&&result.indicators.length===1&&!result.edges?.length)lookupPublic();
     else if(auto)revealFindings();
   }catch(e){if(id===version)$("output").textContent=e.name==="Error"?e.message:"Analysis unavailable.";}
 }
@@ -446,7 +447,7 @@ function showChecks(){
   const all=targets(),active=all.filter(t=>enabled(t.c));
   $("live").replaceChildren();
   const values=[...new Set(all.map(t=>t.value))];
-  $("sharing").textContent=!item?"Applicable sources appear after local analysis.":!values.length?"No public indicator eligible. Kept local.":!active.length?"No sources enabled for this indicator. Review Integrations.":"Shares only "+values.join(", ")+" · "+(active.length+" checks")+" with the enabled sources below.";
+  $("sharing").textContent=!item?"Applicable sources appear after local analysis.":!values.length?item.indicators.some(publicKind)?"Select public indicators above for a lookup. Nothing shared yet.":"No public indicator eligible. Kept local.":!active.length?"No sources enabled for this indicator. Review Integrations.":"Shares only "+values.join(", ")+" · "+(active.length+" checks")+" with the enabled sources below.";
   $("lookup").disabled=!!activeRequest||!active.length;
   $("lookup").textContent=activeRequest?"Checking…":liveData.size?"Recheck sources":"Check public sources";
   for(const id of ["exportCheck","newIncident","attach"])$(id).disabled=!item||!!activeRequest;
@@ -537,7 +538,7 @@ async function lookupPublic(){
       const source=data.results.find(s=>s.name===t.c.name);
       if(data.indicator!==t.value||!source||!Number.isFinite(Date.parse(data.checked)))throw Error();
       row={...source,checked:new Date(data.checked).toISOString()};
-    }catch{row={status:"Unavailable",detail:"No usable response. Retry later."};}
+    }catch{row={name:t.c.name,status:"Unavailable",detail:"No usable response. Retry later."};}
     if(id!==version)return;
     liveData.set(t.key,row);
     const cf=liveData.get(t.value+"|0"),google=liveData.get(t.value+"|1");
@@ -560,7 +561,7 @@ async function lookupPublic(){
   activeRequest=null;settings();showChecks();
 }
 function recordSummary(){
-  return [$("assessment").innerText,...item.flags,...item.facts,...item.indicators,...(item.events||[]),...Array.from(liveData,([key,r])=>[key,r.status,r.detail,r.checked].join(" · ")),item.note||"",
+  return [$("assessment").innerText,...item.flags,...item.facts,...item.indicators,...(item.events||[]),...Array.from(liveData,([key,r])=>[key.split("|")[0],r.name,r.status,r.detail,r.checked].join(" · ")),item.note||"",
     ...[...snapshots.values()].map(r=>Triage.combine(item,r).facts.join(" · "))].join("\n");
 }
 function checkedSummary(){
@@ -642,4 +643,17 @@ for(const [key,value,hint] of [
   ["demoImpersonation","notice.northlinecom.billing.invalid","Read the hostname from the right. This example ends in billing.invalid. The company-like label is a warning sign, not a confirmed verdict."],
   ["demoEmail","From: HR <hr@northline.example>\nReply-To: forms@outside.example\nAuthentication-Results: gateway; dmarc=fail\n\nPlease reply today.","Look for a different reply domain and a reported DMARC failure."]
 ])$(key).onclick=()=>{acceptText(value,true);$("expected").textContent=hint;};
+$("qrExample").onclick=()=>{
+  $("kind").selectedIndex=5;resetInput();
+  const id=version;
+  exampleCanvas().toBlob(blob=>{
+    if(id!==version||!blob)return;
+    analyze(new File([blob],"reader-example.png",{type:"image/png"}));
+    $("expected").textContent="Look for qr.example from the QR code and portal.example from the printed text. No external reputation requests.";
+  });
+};
+$("nestedExample").onclick=()=>{
+  acceptText("https://portal.example/?return=https%3A%2F%2Foutside.example%2Flogin",false);
+  $("expected").textContent="Two different hosts should appear. No redirect was followed.";
+};
 bookList();edit(0);coverage();route();

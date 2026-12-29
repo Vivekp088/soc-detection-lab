@@ -1,3 +1,4 @@
+#samplePreview canvas{display:block;width:min(100%,310px);margin:12px auto;border:1px solid #d4dfec;border-radius:12px}
 #combined .line:first-child{margin-top:0;border:none;padding-top:0}
 #combined,#investigate section,#savedCases,#comparison,#metrics{min-width:0;overflow-wrap:anywhere}
 #guide:not(:empty),#metrics:not(:empty),#picks:not(:empty){background:#edf6ff;color:#153955;border-radius:16px;padding:15px;margin:12px 0}

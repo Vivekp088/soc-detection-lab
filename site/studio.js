@@ -1,4 +1,17 @@
 "use strict";
+// A QR fixture encoding https://qr.example/ with a four-module quiet zone.
+function exampleCanvas(){
+  const rows=["1111111010011110001111111","1000001011101010001000001","1011101000111101001011101","1011101000100101001011101","1011101011110010001011101","1000001010010110001000001","1111111010101010101111111","0000000010111010000000000","1110011011100111011110011","1111000101100101111101011","0111101010010001011011101","0000100101000100101001000","1000001001011100111000001","0111110000001001101100011","1101111000101111000001101","0001000110011010001111000","1101111001000111111110010","0000000010100110100010001","1111111000110000101010001","1000001010100101100010011","1011101001111101111110011","1011101000101000010010110","1011101011001111010111011","1000001011011011110110000","1111111010100110101001001"];
+  const canvas=node("canvas","Sample QR code and portal.example");
+  canvas.width=640;canvas.height=520;
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="white";ctx.fillRect(0,0,640,520);ctx.fillStyle="black";
+  rows.forEach((row,y)=>Array.from(row).forEach((bit,x)=>{
+    if(bit==="1")ctx.fillRect(170+12*x,48+12*y,12,12);
+  }));
+  ctx.font="52px sans-serif";ctx.textAlign="center";ctx.fillText("portal.example",320,465);
+  return canvas;
+}
 function fileMode(file,fallback){
   if(/\.eml$/i.test(file.name))return 3;
   if(/\.(csv|log)$/i.test(file.name))return 7;
@@ -7,10 +20,10 @@ function fileMode(file,fallback){
 }
 function prepareStudio(k){
   const r=item,values=r.indicators.filter(publicKind);
-  r.picks=new Set(values.slice(0,k===7?0:3));
+  r.picks=new Set(values.slice(0,k===7||$("samplePreview").firstChild?0:3));
   r.note="";
   const box=$("picks");
-  if(values.length>1||k===7&&values.length){
+  if(values.length>1||!r.picks.size&&values.length){
     box.append(node("strong","Select up to five public indicators"));
     for(const x of values){
       const label=node("label",x),input=node("input","");
@@ -125,6 +138,12 @@ function historyTools(card,record){
     const previous=new Set(first.summary.split("\n")),next=new Set(record.summary.split("\n"));
     const changes=[...Array.from(next).filter(x=>!previous.has(x)).map(x=>"+ "+x),...Array.from(previous).filter(x=>!next.has(x)).map(x=>"− "+x)];
     $("comparison").replaceChildren(node("strong",first.id+" → "+record.id),node("code",changes.join("\n")||"No change"),action("Dismiss",()=>$("comparison").replaceChildren()));
+  }));
+  card.append(action("Delete saved case",()=>{
+    if(!confirm("Delete this investigation from this browser?"))return;
+    const rest=saved.filter(s=>s!==record);
+    if(!write("incidents",rest))return;
+    saved.splice(0,saved.length,...rest);baseline=null;$("comparison").replaceChildren();drawSaved();
   }));
   if(record.data?.indicators.length)card.append(action("Review indicators again",()=>{
     $("kind").selectedIndex=7;resetInput();$("trustedDomain").value="";
