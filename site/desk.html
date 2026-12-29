@@ -9,12 +9,22 @@
 </head>
 <body>
 <header><div><strong><svg width="30" height="32" viewBox="0 0 32 34" aria-hidden="true"><path d="M16 2 30 7v9Q29 26 16 32 3 26 2 16V7Z M6 17h6l3-7 3 12 3-6h5" fill="none" stroke="currentColor" stroke-width="2"/></svg>SOC Detection &amp; Response Lab</strong>
-<nav><a href="index.html">Lessons</a><a href="shift.html">Incident room</a><a href="workspace.html">Event explorer</a><a href="guide.html">Guide</a></nav></div></header>
+<nav><a href="awareness.html">Security awareness</a><a href="index.html">Lessons</a><a href="shift.html">Incident room</a><a href="workspace.html">Event explorer</a><a href="guide.html">Guide</a></nav></div></header>
 <main>
 <div class="bar"><div><small>SECURITY OPERATIONS / 01</small><h1>Analyst desk</h1></div><span id="mode">Synthetic events · local only</span></div>
+<div class="overview">
+<section class="panel"><div class="bar"><h2>Event activity</h2><small id="period"></small></div>
+<div id="metrics"></div>
+<div id="trend"></div><div class="bar" id="range"></div></section>
+<section class="panel"><h2>Event mix</h2><div id="mix"></div></section>
+<aside class="panel promo"><small>SECURITY AWARENESS</small><h2>Would you open it?</h2>
+<p>Spot the misleading part of a message. Decide how to respond before you see the explanation.</p>
+<a class="go" href="awareness.html">Try the inbox challenge</a></aside>
+</div>
 <div class="layout">
 <section class="panel"><div class="bar"><h2>Detection queue</h2><button id="reset">Reset demo</button></div>
-<div id="metrics"></div>
+<label for="filter">Filter by host or detection rule</label><input id="filter" type="search" autocomplete="off" placeholder="For example, host-a">
+<small id="matches" role="status"></small>
 <label for="logs">Replace events with lab JSONL · 2 MiB max</label><input type="file" id="logs" accept=".jsonl,.ndjson">
 <p role="status" id="logStatus"></p>
 <div id="queue"></div><div id="details"></div>

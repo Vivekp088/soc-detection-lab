@@ -22,6 +22,12 @@ const engine = process.env.TEST_BROWSER || "chromium";
     const errors = [], network = [];
     p.on("pageerror",e=>errors.push(e.message));
     await p.goto("http://127.0.0.1:8765/desk.html");
+    assert.equal(await p.locator("#trend rect").count(),8);
+    assert.equal(await p.locator("#mix progress").count(),3);
+    await p.fill("#filter","PROC");
+    assert.match(await p.innerText("#matches"),/1 of 2/);
+    assert.equal(await p.locator("#queue button").first().isVisible(),false);
+    await p.fill("#filter","");
     p.on("request",r=>{if (!r.url().startsWith("blob:")) network.push(r.url());});
     await p.locator("#queue button").first().click();
     assert.match(await p.innerText("#details"),/W01/);
@@ -44,7 +50,8 @@ const engine = process.env.TEST_BROWSER || "chromium";
     await p.setInputFiles("#file",{name:"sample.txt",mimeType:"text/plain",buffer:Buffer.from("abc")});
     await p.click("#inspect");
     await p.getByText("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad").waitFor();
-    for(const width of [320,390,900,1400]){
+    const widths = [320,375,390,600,768,851,1024,1101,1440];
+    for(const width of widths){
       await p.setViewportSize({width,height:780});
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),String(width));
     }
@@ -52,6 +59,22 @@ const engine = process.env.TEST_BROWSER || "chromium";
     assert.equal(await p.innerText("#results"),"");
     assert.deepEqual(errors,[]);
     assert.deepEqual(network,[]);
+    await p.goto("http://127.0.0.1:8765/awareness.html");
+    for(const [step,choice] of [0,0,2,1,0,2].entries()){
+      assert.equal(await p.locator("#metadata a,#artifact a,#artifact button").count(),0);
+      await p.locator("#choices button").nth(choice).click();
+      assert.equal(await p.locator("#choices button:disabled").count(),3);
+      assert(await p.locator("#answer code").isVisible());
+      if(step===0)assert.match(await p.innerText("#answer"),/safer next step/);
+      if(step===5)assert.match(await p.innerText("#score"),/5 recommended choices/);
+      for(const width of widths){
+        await p.setViewportSize({width,height:780});
+        assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"awareness "+width);
+      }
+      await p.click("#advance");
+    }
+    assert.match(await p.innerText("#score"),/0 answered/);
+    assert.deepEqual(errors,[]);
     console.log(engine+" desk passed");
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

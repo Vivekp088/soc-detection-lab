@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<title>Security awareness · SOC Detection &amp; Response Lab</title>
+<link rel="stylesheet" href="desk.css"><script defer src="awareness.js"></script>
+</head><body>
+<header><div><strong>SOC Detection &amp; Response Lab</strong><nav><a href="desk.html">Analyst desk</a><a href="guide.html">Guide</a></nav></div></header>
+<main>
+<small>SECURITY AWARENESS / INBOX PRACTICE</small>
+<h1>Would you open it?</h1>
+<p>Read the message and choose your next move. Everything here is fictional. Addresses, downloads and buttons inside the message are inert text.</p>
+<div class="bar"><span id="count"></span><span id="score"></span></div>
+<progress id="completion" aria-label="Cases answered" max="6" value="0"></progress>
+<div class="layout">
+<section class="panel" aria-labelledby="subject">
+<small id="channel"></small><h2 id="subject" tabindex="-1"></h2>
+<dl id="metadata"></dl><p id="copy"></p>
+<div id="artifact"></div><p id="context"></p>
+</section>
+<section class="panel" aria-labelledby="question">
+<h2 id="question">What would you do?</h2>
+<div id="choices"></div>
+<div id="answer" role="status"></div>
+<button class="primary" id="advance" hidden>Next message</button>
+</section></div>
+<section class="panel"><h2>Already clicked?</h2>
+<p>If you entered a password, go to the genuine service from a trusted device, change it, sign out other sessions and enable multifactor authentication. If you ran a suspicious download, disconnect the device from the network and contact IT. Report the original message through your organization's approved channel.</p>
+<a href="https://consumer.ftc.gov/articles/how-recognize-avoid-phishing-scams" rel="noreferrer">FTC phishing guidance</a> · <a href="desk.html#investigate">Inspect your own evidence locally</a></section>
+<footer>Practice only · Results stay on this page until you leave.</footer>
+</main></body></html>

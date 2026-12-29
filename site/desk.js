@@ -26,6 +26,9 @@ function choose(index) {
   panel.replaceChildren();
   if (selected) {
     add(panel,"h3",selected.reason);
+    add(panel,"p",selected.rule==="SOC-AUTH-001" ?
+      "Verify the sign-in with the account owner through a known channel. Check the host and time against normal activity." :
+      "Check the process origin and parent, then compare with approved administrative activity before escalation.");
     const ids = new Set(selected.evidence);
     for (const row of events.rows.filter(r=>ids.has(r.id))) {
       add(panel,"p",[row.time,row.id,row.host,row.kind].join(" · "));
@@ -33,8 +36,63 @@ function choose(index) {
   } else add(panel,"p",events.alerts.length ? "Choose an alert to attach its timeline. Changing alerts clears the disposition and notes." : "No matching rule. Review collection gaps before closing.");
   summary();
 }
+function overview(rows) {
+  const times = rows.map(r=>Date.parse(r.time)).filter(Number.isFinite);
+  const start = Math.floor(Math.min(...times)/60000)*60000;
+  const end = Math.floor(Math.max(...times)/60000)*60000;
+  const step = Math.max(1,Math.ceil(((end-start)/60000+1)/12));
+  const bins = Array(Math.floor((end-start)/(60000*step))+1).fill(0);
+  for (const time of times) bins[Math.floor((time-start)/(60000*step))]++;
+  el("period").textContent=step+" min / bar · UTC";
+  const chart=el("trend"), range=el("range"), mix=el("mix");
+  chart.replaceChildren();
+  range.replaceChildren();
+  mix.replaceChildren();
+  const stamp = n=>new Date(n).toISOString().slice(0,16).replace("T"," ");
+  const peak = Math.max(...bins);
+  bins.forEach((count,i)=>{
+    const col=add(chart,"div","");
+    col.title=stamp(start+i*step*60000)+" UTC · "+count+" events";
+    add(col,"span",String(count));
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("viewBox","0 0 10 50");
+    svg.setAttribute("preserveAspectRatio","none");
+    svg.setAttribute("aria-hidden","true");
+    const rect=document.createElementNS(svg.namespaceURI,"rect");
+    const height=50*count/peak;
+    for(const [key,value] of Object.entries({width:10,height,y:50-height,rx:1}))
+      rect.setAttribute(key,String(value));
+    svg.append(rect);
+    col.append(svg);
+  });
+  add(range,"small",stamp(start));
+  add(range,"small",stamp(end));
+  for (const [kind,label] of [["auth_failure","Failed sign-ins"],["auth_success","Successful sign-ins"],["process","Processes"]]) {
+    const count=rows.filter(r=>r.kind===kind).length;
+    const line=add(mix,"div","","bar");
+    add(line,"span",label);
+    add(line,"b",String(count));
+    const meter=add(mix,"progress","");
+    meter.max=rows.length;
+    meter.value=count;
+    meter.setAttribute("aria-label",label);
+  }
+}
+function filterQueue() {
+  const term=el("filter").value.trim().toLowerCase();
+  let matches=0;
+  const buttons=el("queue").children;
+  events.alerts.forEach((a,i)=>{
+    const show=(a.rule+" "+a.host).toLowerCase().includes(term);
+    buttons[i].hidden=!show;
+    if(show) matches++;
+  });
+  el("matches").textContent=matches+" of "+events.alerts.length+" alerts shown";
+}
+el("filter").oninput=filterQueue;
 function display(data, demo) {
   events = data;
+  overview(data.rows);
   el("mode").textContent = demo ? "Synthetic events · local only" : "Imported events · local only";
   el("metrics").replaceChildren();
   for (const [label,rows] of [["Events",data.rows],["Alerts",data.alerts],["Gaps",data.quality]]) {
@@ -56,6 +114,8 @@ function display(data, demo) {
     const detach = add(el("queue"),"button","No linked alert");
     detach.onclick=()=>choose(-1);
   }
+  el("filter").value="";
+  filterQueue();
 }
 el("logs").onchange = async () => {
   const file = el("logs").files[0], id = ++logVersion;

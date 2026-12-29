@@ -11,7 +11,7 @@ const engine=process.env.TEST_BROWSER||"chromium";
   const page=await context.newPage();
   for(const [label,size] of [["desktop",{width:1280,height:800}],["mobile",{width:390,height:844}]]){
    await page.setViewportSize(size);
-   for(const path of ["/","/desk.html","/workspace.html","/guide.html"]){
+   for(const path of ["/","/desk.html","/awareness.html","/workspace.html","/guide.html"]){
     await page.goto((process.env.SOC_URL||"http://127.0.0.1:8765").replace(/\/$/,"")+path);
     if(path==="/workspace.html")await page.waitForFunction(()=>document.querySelector("#events").textContent==="13");if(path==="/")await page.waitForFunction(()=>document.querySelector("#lesson-title").textContent.length>0);
     await page.addScriptTag({path:require.resolve("axe-core/axe.min.js")});
