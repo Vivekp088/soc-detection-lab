@@ -25,7 +25,24 @@ The five built-in samples also use enabled sources when auto-check is on.
 Email requires a separate action for up to three displayed domains. The provider
 may log the indicator. Do not use internal data. Neither registration nor DNS
 resolution is a reputation verdict. No URL path analysis or file detonation occurs.
-Use the five built-in controls under Investigate to check the expected behavior.
+Use the built-in examples under Investigate to check the expected behavior.
+
+### Comparing sources
+
+Try Email domain, then Check public sources. A bare address or From and Reply-To
+headers enable domain-only checks for disposable addresses, MX, SPF, DMARC,
+MTA-STS and TLS-RPT. Embedded website links only receive host checks. At most
+three public indicators are selected. DNS policy presence is not verification
+of a mailbox, user, sender, message or TLS configuration. Exact-name checks
+do not walk parent domains or fetch policy files.
+
+Provider cards show collection time. Related checks from Google, Cloudflare or
+RIPEstat count once per source group. Different providers may share upstream
+data. DNS discrepancies can reflect filtering or regional differences.
+IP geolocation is approximate. Compare estimates separately from the registry
+address and review historical reports in context. Source counts are coverage
+metrics, not a score or a majority verdict. Inspect the exported report before
+sharing. Use Settings → Integrations to review data recipients.
 
 Open the standalone home page. Use Overview to replay the morning or select an asset.
 In Incidents, check two clues and open Trace. Record a classification, confidence

@@ -11,7 +11,20 @@ const connectors=[
   ["AbuseIPDB","ip","Abuse reports · 90 days","ABUSEIPDB_API_KEY"],
   ["URLhaus","ip host hash","Malware distribution history","URLHAUS_AUTH_KEY"],
   ["ThreatFox","host hash","Threat indicators","THREATFOX_AUTH_KEY"],
-  ["MalwareBazaar","hash","Malware file records","MALWAREBAZAAR_AUTH_KEY"]
+  ["MalwareBazaar","hash","Malware file records","MALWAREBAZAAR_AUTH_KEY"],
+  ["IP Guide","ip","Geolocation and network owner"],
+  ["IPLocation.net","ip","Country comparison"],
+  ["SANS ISC","ip","Internet Storm Center observations"],
+  ["Quad9","host","Threat-filtering DNS"],
+  ["CleanBrowsing","host","Security DNS filter"],
+  ["Verisign RDAP","host","Registration date for .com and .net"],
+  ["DISIFY","mail","Disposable email domain"],
+  ["Google DNS · MX","mail","Mail routing and null MX"],
+  ["Cloudflare DNS · SPF","mail","Published sender policy"],
+  ["Google DNS · DMARC","mail","Published alignment policy"],
+  ["Cloudflare DNS · MTA-STS","mail","Mail transport policy signal"],
+  ["Google DNS · TLS-RPT","mail","TLS reporting signal"],
+  ["Blocklist.de","ip","Reported IP activity"]
 ].map(([name,kinds,description,key],index)=>({name,kinds:kinds.split(" "),description,key,id:String(index)}));
 function publicKind(value){
   if(typeof value!=="string"||value.length>253||/[\s/\\?#@]/.test(value))return "";

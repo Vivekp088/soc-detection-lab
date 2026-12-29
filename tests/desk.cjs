@@ -9,6 +9,10 @@ const engine = process.env.TEST_BROWSER || "chromium";
   assert.deepEqual(T.link("https://good.example@other.example/?secret=5").indicators,["other.example"]);
   const mail = T.email("From: a@example.org\nReply-To: b@example.net\nAuthentication-Results: server;\n dkim=fail\n\nhttps://example.net");
   assert.equal(mail.flags.length,2);
+  assert.deepEqual(mail.mailDomains,["example.org","example.net"]);
+  assert.deepEqual(T.email("tester@gmail.com").mailDomains,["gmail.com"]);
+  assert.deepEqual(T.email("From: test..user@gmail.com").mailDomains,[]);
+  assert.deepEqual(T.email("From: tester@gmail.com\n\nhttps://example.org").mailDomains,["gmail.com"]);
   const report = {checked:new Date().toISOString(),indicator:"example.org",sources:[
     {name:"VirusTotal",status:"no flags"},{name:"URLhaus",status:"flagged"}]};
   assert.equal(T.combine(mail,report).flags.length,1);
@@ -75,7 +79,7 @@ const engine = process.env.TEST_BROWSER || "chromium";
     }
     assert.match(await p.innerText("#score"),/0 answered/);
     assert.deepEqual(errors,[]);
-    await p.route("**/api/integrations",r=>r.fulfill({json:{enabled:["0","1","2","3","4","5"]}}));
+    await p.route("**/api/integrations",r=>r.fulfill({json:{enabled:["0","1","2","3","4","5","12","17","18","20"]}}));
     await p.goto("http://127.0.0.1:8765/operations.html");
     network.length=0;
     await p.locator("#overview").waitFor();
@@ -181,9 +185,10 @@ const engine = process.env.TEST_BROWSER || "chromium";
     await p.route("**/api/check",async route=>{
       const indicator=route.request().postData();
       sent.push(indicator);
-      const cf=route.request().headers()["x-lab-provider"]==="0";
+      const id=route.request().headers()["x-lab-provider"];
+      const names={"0":"Cloudflare Families","1":"Google Public DNS","2":"RIPEstat","3":"RIPEstat · GeoLite","4":"ARIN RDAP","12":"IPLocation.net","17":"DISIFY","18":"Google DNS · MX","20":"Google DNS · DMARC"};
       await route.fulfill({json:{indicator,checked:new Date().toISOString(),
-        results:[{name:cf?"Cloudflare Families":"Google Public DNS",status:cf?"Zero address":"Resolves",detail:"Test"}]}});
+        results:[{name:names[id],status:id==="0"?"Zero address":"Resolves",country:id==="3"?"CA":id==="12"?"US":undefined,detail:"Test"}]}});
     });
     await p.check("#automatic");
     await p.click('#dock a[href="#overview"]');
@@ -204,6 +209,17 @@ const engine = process.env.TEST_BROWSER || "chromium";
     await p.click("#run");
     assert(await p.isDisabled("#lookup"));
     assert.equal(sent.length,2);
+    await p.click("#demoMailDomain");
+    assert.equal(sent.length,2);
+    await p.click("#lookup");
+    await p.getByText(/5 results · 0 pending/).waitFor();
+    assert.deepEqual(sent.slice(2),Array(5).fill("gmail.com"));
+    assert.match(await p.innerText("#live"),/Google DNS · DMARC/);
+    assert.match(await p.innerText("#assessment"),/3 source groups responded/);
+    await p.click("#demoIP");
+    await p.getByText(/IP location sources disagree/).waitFor();
+    await p.getByText(/4 results · 0 pending/).waitFor();
+    assert.deepEqual(sent.slice(7),Array(4).fill("8.8.8.8"));
     assert.deepEqual(errors,[]);
     console.log(engine+" desk passed");
   } finally {await browser.close();}

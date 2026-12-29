@@ -96,6 +96,8 @@ main{max-width:1580px;width:92%;padding-top:clamp(14px,2vw,36px)}
 #fast label{font-size:17px;letter-spacing:-.02em}
 #connectors,.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:12px}
 #connectors{margin-top:18px}
+#category{margin-left:10px}
+#integrations #category{max-width:90%}
 .provider{padding:15px;border:1px solid #d9e4ef;background:#f7faff;border-radius:15px;min-width:0}
 .provider label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px}
 .provider input[type=checkbox]{margin:0;width:21px;min-height:21px;accent-color:#075eb7}

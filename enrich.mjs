@@ -8,7 +8,7 @@ async function provider(name, url, parse, accept="application/json",options={}){
     if([401,403].includes(response.status))return {name,status:"Access denied",detail:"Check provider access and plan."};
     if(name==="VirusTotal"&&response.status===404)return {name,status:"Unknown",detail:"No record for this indicator."};
     if(name==="CIRCL"&&response.status===404)return {name,status:"No known-file match",detail:"Unknown files still need review."};
-    if(!response.ok)throw Error();
+    if(!response.ok)return {name,status:"Unavailable",detail:"Provider HTTP "+response.status+". No verdict."};
     const reader=response.body.getReader(),decoder=new TextDecoder();
     let data="",length=0;
     for(;;){
@@ -18,8 +18,9 @@ async function provider(name, url, parse, accept="application/json",options={}){
       if(length>262144){await reader.cancel();throw Error();}
       data+=decoder.decode(value,{stream:true});
     }
-    const [status,detail]=parse(JSON.parse(data+decoder.decode()));
-    return {name,status,detail:String(detail).slice(0,200)};
+    const [status,detail,country]=parse(JSON.parse(data+decoder.decode()));
+    return {name,status,detail:String(detail).slice(0,200),
+      ...(/^[A-Z]{2}$/.test(country)?{country}:{})};
   }catch{return {name,status:"Unavailable",detail:"No usable response. Retry later."};}
   finally{clearTimeout(timer);}
 }
@@ -79,8 +80,119 @@ function optionalSource(c,value,kind,key){
   }
   throw Error();
 }
+// Return only filter outcomes, never a set of target addresses.
+async function resolver(name,endpoint,host){
+  const question=[0,0,1,0,0,1,0,0,0,0,0,0];
+  for(const part of host.split("."))question.push(part.length,...new TextEncoder().encode(part));
+  question.push(0,0,1,0,1);
+  const control=new AbortController(),timer=setTimeout(()=>control.abort(),6500);
+  try{
+    const encoded=btoa(String.fromCharCode(...question)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
+    const resp=await fetch(endpoint+"?dns="+encoded,{headers:{Accept:"application/dns-message"},
+      signal:control.signal,redirect:"error",cache:"no-store"});
+    if(resp.status===429)return {name,status:"Rate limited",detail:"Wait before retrying."};
+    if(!resp.ok||!resp.headers.get("Content-Type")?.includes("application/dns-message"))return {name,status:"Unavailable",detail:"No DNS message. HTTP "+resp.status+"."};
+    const b=new Uint8Array(await resp.arrayBuffer());
+    if(b.length<question.length||b.length>65535||!(b[2]&128)||b[2]&2||b[4]||b[5]!==1)throw Error();
+    if((b[3]&15)===3)return {name,status:"No such domain",detail:"NXDOMAIN can mean filtering or a missing domain."};
+    if(b[3]&15)throw Error();
+    let pos=question.length;
+    for(let i=0;i<(b[6]*256+b[7]);i++){
+      while(pos<b.length&&b[pos]&&b[pos]<64)pos+=1+b[pos];
+      if(pos>=b.length)throw Error();
+      pos+=b[pos]===0?1:2;
+      if(pos+10>b.length)throw Error();
+      const type=b[pos]*256+b[pos+1],size=b[pos+8]*256+b[pos+9];
+      pos+=10;
+      if(pos+size>b.length)throw Error();
+      if(type===1&&size===4){
+        if(b.slice(pos,pos+4).every(n=>n===0))return {name,status:"Zero address",detail:"Possible filtering or sinkhole."};
+        return {name,status:"Resolves",detail:"An IPv4 record was returned. No safety verdict."};
+      }
+      pos+=size;
+    }
+    return {name,status:"No IPv4 answer",detail:"No A record returned."};
+  }catch{return {name,status:"Unavailable",detail:"No usable DNS response."};}
+  finally{clearTimeout(timer);}
+}
+function mailRecords(id,r){
+  if(r.Status===3)return ["No record","No record at the exact name queried."];
+  if(r.Status!==0)throw Error();
+  const data=(r.Answer||[]).filter(x=>x.type===(id==="18"?15:16)).map(x=>x.data.replace(/"\s*"/g,"").replace(/^"|"$/g,"").trim());
+  if(id==="18"){
+    if(data.some(x=>/^0\s+\.$/.test(x)))return data.length===1?["Null MX","Domain explicitly declines incoming mail."]:["Conflicting records","Null MX appears alongside other mail routes."];
+    return data.length?["MX present",data.length+" mail routes. Individual mailboxes are unverified."]:["No MX","Mail may fall back to address records."];
+  }
+  const matches=data.filter(x=>({"19":/^v=spf1(?:\s|$)/i,"20":/^v=DMARC1\s*;/i,"21":/^v=STSv1\s*;/i,"22":/^v=TLSRPTv1\s*;/i})[id].test(x));
+  if(matches.length>1)return ["Conflicting records","Multiple policy records found at this name."];
+  if(!matches.length)return ["No record","No matching policy at this exact name. Parent policies were not evaluated."];
+  if(id==="19"){
+    const all=matches[0].match(/\s([~?+-]?)all(?:\s|$)/i);
+    return ["SPF published",all?"Contains "+(all[1]||"+")+"all. Actual sender authorization was not tested.":"Policy present. Sender authorization was not tested."];
+  }
+  if(id==="20"){
+    const p=matches[0].match(/;\s*p\s*=\s*(none|reject|quarantine)\s*(?:;|$)/i);
+    return ["DMARC published",p?"Requested policy · "+p[1]+". Message alignment unverified.":"Policy tag absent or unrecognized."];
+  }
+  return ["Record present",id==="21"?"STS marker present. No policy document fetched.":"TLS reporting marker present. Delivery not verified."];
+}
+function extraSource(c,value){
+  const {name,id}=c,q=encodeURIComponent(value);
+  if(id==="11")return provider(name,"https://ip.guide/"+q,r=>{
+    if(r.ip!==value)throw Error();
+    const as=r.network?.autonomous_system,place=r.location;
+    if(!as?.name&&!place?.country)throw Error();
+    let code=place?.country_code||place?.country;
+    if(code?.length>2&&typeof Intl.DisplayNames==="function"){
+      const names=new Intl.DisplayNames(["en"],{type:"region"});
+      const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+      outer:for(const a of alphabet)for(const b of alphabet){
+        if(names.of(a+b)===code){code=a+b;break outer;}
+      }
+    }
+    return ["IP estimate",[place?.country,as?.name,as?.asn?"AS "+as.asn:""].filter(Boolean).join(" · "),code];
+  });
+  if(id==="12")return provider(name,"https://api.iplocation.net/v2/ip-country",r=>{
+    const d=r.data||r;
+    if(d.ip!==value||!d.country_code2)throw Error();
+    return ["IP country",d.country_code2,d.country_code2];
+  },"application/json",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ip:value})});
+  if(id==="13")return provider(name,"https://isc.sans.edu/api/ip/"+q+"?json",r=>{
+    const d=r.ip;
+    if(!d||d.number?.split(".").map(Number).join(".")!==value)return ["Unavailable","No matching IP record."];
+    if(d.count==null||d.count==="")return ["Unknown","No observation count supplied."];
+    if(!/^\d+$/.test(String(d.count)))throw Error();
+    return [Number(d.count)>0?"Historical reports":"No reports returned",
+      d.count+" reports"+(/^\d{4}-\d{2}-\d{2}$/.test(d.maxdate)?" · last "+d.maxdate:"")+". Shared infrastructure may have unrelated activity."];
+  },"application/json",{headers:{"User-Agent":"SOCDetectionLab/1.0 (+https://github.com/Vivekp088/soc-detection-lab)"}});
+  if(id==="23")return provider(name,"https://api.blocklist.de/api.php?format=json&ip="+q,r=>{
+    const count=r.attacks??r.Attacks;
+    if(!/^\d+$/.test(String(count)))return ["Unavailable","No supported report count."];
+    return [Number(count)>0?"Historical reports":"No reports returned",count+" observations in provider window. Current intent unknown."];
+  });
+  if(id==="14")return resolver(name,"https://dns.quad9.net/dns-query",value);
+  if(id==="15")return resolver(name,"https://doh.cleanbrowsing.org/doh/security-filter/",value);
+  if(id==="16"){
+    const root=value.split(".").slice(-2).join(".");
+    const endpoint=root.endsWith(".net")?"https://rdap.verisign.com/net/v1/domain/":"https://rdap.verisign.com/com/v1/domain/";
+    return provider(name,endpoint+encodeURIComponent(root),r=>{
+      const date=r.events?.find(e=>e.eventAction==="registration")?.eventDate;
+      if(r.ldhName?.toLowerCase()!==root||!Number.isFinite(Date.parse(date)))throw Error();
+      return ["Registry date",root+" · registered "+new Date(date).toISOString().slice(0,10)+". Age alone is not a trust signal."];
+    },"application/rdap+json");
+  }
+  if(id==="17")return provider(name,"https://disify.com/api/domain/"+q,r=>{
+    if(r.domain?.toLowerCase()!==value||typeof r.disposable!=="boolean")throw Error();
+    return [r.disposable?"Disposable domain":"Not listed as disposable","Domain-level result only. Mailbox and sender identity unverified."];
+  });
+  const prefix={"18":"","19":"","20":"_dmarc.","21":"_mta-sts.","22":"_smtp._tls."}[id];
+  if(prefix===undefined)throw Error();
+  const base=id==="19"||id==="21"?"https://cloudflare-dns.com/dns-query":"https://dns.google/resolve";
+  return provider(name,base+"?type="+(id==="18"?"MX":"TXT")+"&name="+prefix+q,r=>mailRecords(id,r),"application/dns-json");
+}
 async function enrich(value,kind,selected,env){
   if(selected?.key)return [await optionalSource(selected,value,kind,env[selected.key])];
+  if(selected&&Number(selected.id)>=11)return [await extraSource(selected,value)];
   const run=(name,...args)=>!selected||selected.name===name?provider(name,...args):null;
   const q=encodeURIComponent(value);
   if(kind==="host"){
@@ -102,7 +214,7 @@ async function enrich(value,kind,selected,env){
     run("RIPEstat · GeoLite","https://stat.ripe.net/data/maxmind-geo-lite/data.json?resource="+q,r=>{
       const place=r.data?.located_resources?.[0]?.locations?.[0];
       if(!place?.country)throw Error();
-      return ["Approximate region",[place.city,place.country].filter(Boolean).join(", ")+" · network estimate only"];
+      return ["Approximate region",[place.city,place.country].filter(Boolean).join(", ")+" · network estimate only",place.country];
     }),
     run("ARIN RDAP","https://rdap.arin.net/registry/ip/"+q,r=>{
       if(!r.name||r.objectClassName!=="ip network")throw Error();
@@ -130,7 +242,8 @@ async function handle(request,env={}){
     if(!kind)return new Response(null,{status:422,headers});
     const id=request.headers.get("X-Lab-Provider");
     const selected=connectors.find(c=>c.id===id);
-    if(id!==null&&!selected?.kinds.includes(kind))return new Response(null,{status:422,headers});
+    if(id!==null&&!selected?.kinds.includes(kind)&&!(kind==="host"&&selected?.kinds.includes("mail")))return new Response(null,{status:422,headers});
+    if(selected?.name==="Verisign RDAP"&&!/\.(com|net)$/.test(value))return new Response(null,{status:422,headers});
     if(selected?.key&&!env[selected.key])return new Response(null,{status:409,headers});
     const results=await enrich(value,kind,selected,env);
     return Response.json({indicator:value,checked:new Date().toISOString(),results},{headers});

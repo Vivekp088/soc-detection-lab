@@ -127,7 +127,7 @@
 </div>
 <div class="page" id="investigate" hidden>
 <div class="line"><div><small>Evidence desk</small><h1>Investigate</h1></div><a class="textLink" href="#integrations">Settings · Integrations →</a></div>
-<div id="examples" aria-label="Test examples"><strong>Try a check</strong><button id="demoFilter">Filter test</button><button id="demoIP">Public IP</button><button id="demoHash">EICAR hash</button><button id="demoLink">Disguised link</button><button id="demoEmail">Email mismatch</button></div>
+<div id="examples" aria-label="Test examples"><strong>Try a check</strong><button id="demoFilter">Filter test</button><button id="demoIP">Public IP</button><button id="demoMailDomain">Email domain</button><button id="demoHash">EICAR hash</button><button id="demoLink">Disguised link</button><button id="demoEmail">Email mismatch</button></div>
 <p id="expected" role="status"></p>
 <div class="split"><section>
 <label>Evidence type<select id="kind"><option>IP address</option><option>Website</option><option>URL</option><option>Email</option><option>File</option><option>Image</option></select></label>
@@ -161,6 +161,7 @@
 <section><div class="line"><h2>Provider connections</h2><button id="reloadProviders">Refresh status</button></div>
 <p id="integrationStatus" role="status"></p>
 <p>Select sources to use in this browser. Configuration status shows which connectors can be called. Individual results report availability. Providers that require keys start off until you enable them.</p>
+<label>Filter checks<select id="category"><option value="">All checks</option><option value="ip">IPv4</option><option value="mail">Email policies</option><option value="host">Hosts &amp; links</option><option value="hash">File hashes</option><option value="locked">API key required</option></select></label>
 <div id="connectors"></div></section>
 <section><h2>Server credentials</h2><p>Only the site owner should configure existing authorized keys in the hosting environment as secrets. Use the variable name listed under each source. Refresh status after deployment. Never paste API keys into Investigate or a report.</p>
 <h3>Advanced imports</h3><p>Talos, OTX, GreyNoise, other RDAP reports and urlscan support normalized JSON import only. Open Investigate → Advanced after analyzing an indicator.</p></section>

@@ -392,8 +392,19 @@ const choices=read("providers",{}),liveData=new Map();
 function enabled(c){return available.has(c.id)&&(choices[c.name]??!c.key);}
 function targets(){
   return (item?.indicators||[]).filter(publicKind).slice(0,3).flatMap(value=>
-    connectors.filter(c=>c.kinds.includes(publicKind(value))).map(c=>({c,value,key:value+"|"+c.id})));
+    connectors.filter(c=>{
+      if(c.name==="Verisign RDAP"&&!/\.(net|com)$/.test(value))return false;
+      if(c.kinds.includes("mail"))return publicKind(value)==="host"&&item.mailDomains?.includes(value);
+      return c.kinds.includes(publicKind(value));
+    }).map(c=>({c,value,key:value+"|"+c.id})));
 }
+function sourceGroup(c){
+  if(c.name.startsWith("Google "))return "Google";
+  if(c.name.startsWith("Cloudflare "))return "Cloudflare";
+  return c.name.split(" · ")[0];
+}
+function groupCount(list){return new Set(list.map(sourceGroup)).size;}
+$("category").onchange=settings;
 function availability(c){
   if(!settingsLoaded)return "Status unknown";
   if(!available.has(c.id))return c.key?"API key required":"Unavailable";
@@ -402,6 +413,8 @@ function availability(c){
 function settings(){
   $("connectors").replaceChildren();
   for(const c of connectors){
+    const mode=$("category").value;
+    if(mode&&(mode==="locked"?(!c.key||available.has(c.id)):!c.kinds.includes(mode)))continue;
     const card=node("div","","provider");
     const label=node("label",c.name),box=document.createElement("input");
     box.type="checkbox";box.checked=enabled(c);box.disabled=!available.has(c.id)||!!activeRequest;
@@ -415,7 +428,8 @@ function settings(){
     if(c.key)card.append(node("code",c.key));
     $("connectors").append(card);
   }
-  $("integrationStatus").textContent=settingsLoaded?connectors.filter(enabled).length+" enabled · "+connectors.filter(c=>c.key&&!available.has(c.id)).length+" need keys · changes saved in this browser":"Connection status unavailable. Local analysis still works.";
+  const on=connectors.filter(enabled);
+  $("integrationStatus").textContent=settingsLoaded?on.length+" checks enabled across "+groupCount(on)+" source groups · "+connectors.filter(c=>c.key&&!available.has(c.id)).length+" need keys. Several checks may share the same underlying data.":"Connection status unavailable. Local analysis still works.";
 }
 async function refreshSources(){
   $("reloadProviders").disabled=true;
@@ -444,6 +458,8 @@ function showChecks(){
   const unavailable=["Unavailable","Access denied","Rate limited","API key required"];
   const blocked=rows.filter(r=>unavailable.includes(r.status)).length;
   const risk=["Flagged","Filter signal","Zero address"];
+  const review=["Conflicting records","Disposable domain","Null MX","Resolver disagreement"];
+  const context=rows.some(r=>review.includes(r.status));
   const imported=[...snapshots.values()].flatMap(r=>r.sources);
   const positive=rows.some(r=>risk.includes(r.status))||imported.some(s=>s.status==="flagged");
   const dnsWarning=rows.some(r=>["Filter signal","Zero address"].includes(r.status));
@@ -451,12 +467,27 @@ function showChecks(){
   assessment.replaceChildren();
   if(!item)return;
   let title=positive?(dnsWarning?"Hold for review · DNS warning":"Hold for review · provider flag"):
-    item.flags.length?"Review local warnings":waiting?"Checking public sources":blocked?"Incomplete coverage":rows.length?"No affirmative threat signal · safety unverified":"Local analysis only";
+    item.flags.length?"Review local warnings":waiting?"Checking public sources":context?"Review contextual findings":blocked?"Incomplete coverage":rows.length?"No affirmative threat signal · safety unverified":"Local analysis only";
   if(item.indicators.includes(eicar))title="EICAR · antivirus test signature";
   assessment.append(node("h3",title,positive||item.flags.length?"warning":""));
   const note=rows.length?(rows.length-waiting-blocked)+" results · "+waiting+" pending · "+blocked+" unavailable":
     active.length+" eligible checks · "+(active.length?"select Check public sources":"no external checks run");
   assessment.append(node("p",note));
+  if(rows.length){
+    const complete=active.filter(t=>{
+      const r=liveData.get(t.key);
+      return r&&r.status!=="Checking"&&!unavailable.includes(r.status);
+    });
+    assessment.append(node("p",groupCount(complete.map(t=>t.c))+" source groups responded. Related DNS checks are not separate votes."));
+    for(const value of values){
+      const results=complete.filter(t=>t.value===value).map(t=>liveData.get(t.key));
+      const countries=[...new Set(results.map(r=>r.country).filter(Boolean))];
+      if(countries.length>1)assessment.append(node("p",value+" · IP location sources disagree ("+countries.join(", ")+"). Verify network ownership.","warning"));
+      if(results.some(r=>r.status==="Resolver disagreement"))assessment.append(node("p",value+" · DNS responses differ. Filtering and regional differences are both possible.","warning"));
+    }
+    if(item.mailDomains?.length)assessment.append(node("p","Mail settings apply to the queried domain only. No mailbox was contacted. Published policies cannot authenticate the sender of this message."));
+    if(rows.some(r=>r.status==="Historical reports"))assessment.append(node("p","Past sensor reports are context, not proof of current abuse."));
+  }
   if(imported.length)assessment.append(node("p",imported.length+" imported results · verify timestamps in Advanced."));
   if(positive||item.flags.length)assessment.append(node("p","Avoid opening the item. Confirm the source independently and preserve evidence."));
   if(rows.length)assessment.append(node("p","DNS and registration are context only. URL paths are excluded. Network location cannot identify a person."));
@@ -465,7 +496,7 @@ function showChecks(){
     const r=liveData.get(t.key);
     const card=node("div","","provider");
     const status=r?.status||"Ready";
-    card.append(node("strong",t.c.name),node("span",status,"badge "+(risk.includes(status)?"risk":unavailable.includes(status)?"missing":status==="Checking"?"pending":"ready")));
+    card.append(node("strong",t.c.name),node("span",status,"badge "+(risk.includes(status)?"risk":unavailable.includes(status)||review.includes(status)?"missing":status==="Checking"?"pending":"ready")));
     if(values.length>1)card.append(node("code",t.value));
     card.append(node("p",r?.detail||t.c.description));
     if(r?.checked)card.append(node("small",r.checked));
@@ -507,6 +538,13 @@ async function lookupPublic(){
     const cf=liveData.get(t.value+"|0"),google=liveData.get(t.value+"|1");
     if(cf?.status==="Zero address"&&google?.status==="Resolves"){
       cf.status="Filter signal";cf.detail="Cloudflare returned a zero address while the comparison resolver returned a record.";
+    }
+    if(google?.status==="Resolves")for(const n of [0,14,15]){
+      const filter=liveData.get(t.value+"|"+n);
+      if(filter?.status==="No such domain"){
+        filter.status="Resolver disagreement";
+        filter.detail="NXDOMAIN while the comparison resolver returned a record. Investigate before opening.";
+      }
     }
     showChecks();
   }));
@@ -588,6 +626,7 @@ $("quickFile").onchange=()=>{
 for(const [key,value,hint] of [
   ["demoFilter","malware.testcategory.com","Cloudflare’s test hostname. Expect a filter signal when both providers respond."],
   ["demoIP","8.8.8.8","Google Public DNS. Look for network registration and approximate country when available."],
+  ["demoMailDomain","sample@gmail.com","Select Check public sources. Only gmail.com is shared. Compare mail routing, sender policies and disposable-domain evidence."],
   ["demoHash",eicar,"Expect an exact EICAR test signature match locally. No download required."],
   ["demoLink","https://northline.example@benefits-check.example/pay","The actual host is benefits-check.example. Look for the embedded credentials warning."],
   ["demoEmail","From: HR <hr@northline.example>\nReply-To: forms@outside.example\nAuthentication-Results: gateway; dmarc=fail\n\nPlease reply today.","Look for a different reply domain and a reported DMARC failure."]

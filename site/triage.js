@@ -23,13 +23,19 @@ const Triage = (() => {
   }
   function email(raw) {
     if (!raw.trim() || raw.length > 500000) throw Error("Paste up to 500,000 characters of plain email or raw headers.");
+    if(!raw.includes("\n")&&!raw.includes(":"))raw="From: "+raw.trim();
     const head = raw.split(/\r?\n\r?\n/)[0].replace(/\r?\n[ \t]+/g," ");
     const domains = new Set(), flags = [], facts = [];
     function address(field) {
       const rows = head.split(/\r?\n/).filter(line => line.toLowerCase().startsWith(field + ":"));
       if (rows.length > 1) flags.push("Multiple " + field + " fields.");
       const line = rows[0] || "";
-      const match = (line.match(/<([^>]*)>/)?.[1] || line).match(/@([a-z0-9.-]+\.[a-z]{2,63})\b/i);
+      const addr=(line.match(/<([^>]*)>/)?.[1] || line.slice(field.length+1)).trim();
+      const match=addr.match(/^[^@\s<>]+@([a-z0-9.-]+\.[a-z]{2,63})$/i);
+      if(line&&(!match||addr.split("@")[0].length>64||addr.length>254||addr.startsWith(".")||addr.includes("..")||addr.includes(".@")||/@-|\.-|-\./.test(addr))){
+        flags.push("Invalid or unsupported "+field+" address format.");
+        return "";
+      }
       if (!match) return "";
       const domain = match[1].toLowerCase();
       domains.add(domain);
@@ -37,6 +43,7 @@ const Triage = (() => {
       return domain;
     }
     const from = address("from"), reply = address("reply-to");
+    const mailDomains=[...domains];
     if (!from) flags.push("Sender domain unavailable.");
     if (reply && from && reply !== from) flags.push("Reply-To differs from From.");
     const auth = head.split(/\r?\n/).filter(line => /^Authentication-Results:/i.test(line)).join(" ");
@@ -55,7 +62,7 @@ const Triage = (() => {
     }
     if (urls.length > 20) flags.push("Only the first 20 links inspected.");
     facts.push("Literal links: " + urls.length, "Headers are unverified. Encoded MIME parts and attachments are not inspected.");
-    return {flags:[...new Set(flags)], facts, indicators:[...domains]};
+    return {flags:[...new Set(flags)], facts, indicators:[...domains],mailDomains};
   }
   async function file(blob, digest) {
     if (!blob && !sha.test(digest.trim())) throw Error("Select a file or enter a SHA-256 digest.");
