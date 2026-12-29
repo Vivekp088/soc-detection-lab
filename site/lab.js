@@ -144,7 +144,7 @@ function summarize(){
 }
 async function analyze(sample,auto=false){
   clearResults();
-  const id=version,k=$("kind").selectedIndex,raw=$("raw").value.trim(),file=sample||$("blob").files[0];
+  const id=version,k=$("kind").selectedIndex,raw=Triage.cleanInput($("raw").value),file=sample||$("blob").files[0];
   try{
     if(k===0&&!(raw.split(".").length===4&&raw.split(".").every(x=>/^(0|[1-9]\d{0,2})$/.test(x)&&Number(x)<256)))throw Error("Enter a dotted IPv4 address.");
     if(k===1&&!/^[a-z0-9.-]+$/i.test(raw))throw Error("Use URL mode for paths or credentials.");
@@ -458,7 +458,8 @@ function showChecks(){
   const unavailable=["Unavailable","Access denied","Rate limited","API key required"];
   const blocked=rows.filter(r=>unavailable.includes(r.status)).length;
   const risk=["Flagged","Filter signal","Zero address"];
-  const review=["Conflicting records","Disposable domain","Null MX","Resolver disagreement"];
+  const missingDNS=["No IPv4 answer","No such domain"];
+  const review=["Conflicting records","Disposable domain","Null MX","Resolver disagreement",...missingDNS,"No record","No MX","Unknown","No known-file match"];
   const context=rows.some(r=>review.includes(r.status));
   const imported=[...snapshots.values()].flatMap(r=>r.sources);
   const positive=rows.some(r=>risk.includes(r.status))||imported.some(s=>s.status==="flagged");
@@ -468,6 +469,11 @@ function showChecks(){
   if(!item)return;
   let title=positive?(dnsWarning?"Hold for review · DNS warning":"Hold for review · provider flag"):
     item.flags.length?"Review local warnings":waiting?"Checking public sources":context?"Review contextual findings":blocked?"Incomplete coverage":rows.length?"No affirmative threat signal · safety unverified":"Local analysis only";
+  if(!positive){
+    if(item.flags.some(x=>x.startsWith("Possible impersonation")))title="Possible impersonation · verify independently";
+    else if(!item.flags.length&&rows.some(r=>missingDNS.includes(r.status)))title="Inconclusive · missing DNS evidence";
+    else if(!item.flags.length&&!waiting&&!context&&!blocked&&rows.length)title="Inconclusive · safety unverified";
+  }
   if(item.indicators.includes(eicar))title="EICAR · antivirus test signature";
   assessment.append(node("h3",title,positive||item.flags.length?"warning":""));
   const note=rows.length?(rows.length-waiting-blocked)+" results · "+waiting+" pending · "+blocked+" unavailable":
@@ -481,6 +487,8 @@ function showChecks(){
     assessment.append(node("p",groupCount(complete.map(t=>t.c))+" source groups responded. Related DNS checks are not separate votes."));
     for(const value of values){
       const results=complete.filter(t=>t.value===value).map(t=>liveData.get(t.key));
+      const empty=results.filter(r=>missingDNS.includes(r.status)).length;
+      if(empty)assessment.append(node("p",value+" · "+empty+" DNS "+(empty===1?"check returned":"checks returned")+" no IPv4 address. That does not clear a link or authenticate the email. Do not open it to test.","warning"));
       const countries=[...new Set(results.map(r=>r.country).filter(Boolean))];
       if(countries.length>1)assessment.append(node("p",value+" · IP location sources disagree ("+countries.join(", ")+"). Verify network ownership.","warning"));
       if(results.some(r=>r.status==="Resolver disagreement"))assessment.append(node("p",value+" · DNS responses differ. Filtering and regional differences are both possible.","warning"));
@@ -496,7 +504,7 @@ function showChecks(){
     const r=liveData.get(t.key);
     const card=node("div","","provider");
     const status=r?.status||"Ready";
-    card.append(node("strong",t.c.name),node("span",status,"badge "+(risk.includes(status)?"risk":unavailable.includes(status)||review.includes(status)?"missing":status==="Checking"?"pending":"ready")));
+    card.append(node("strong",t.c.name),node("span",status,"badge "+(risk.includes(status)?"risk":unavailable.includes(status)||review.includes(status)?"missing":status==="Checking"?"pending":"context")));
     if(values.length>1)card.append(node("code",t.value));
     card.append(node("p",r?.detail||t.c.description));
     if(r?.checked)card.append(node("small",r.checked));
@@ -593,7 +601,7 @@ $("automatic").onchange=()=>{
   $("fastMode").textContent=$("automatic").checked?"Public checks enabled for hosts, IPv4 and file hashes. Email stays local.":"Local checks only. Enable public checks in Investigate.";
 };
 function acceptText(value,auto=true){
-  const text=value.trim();
+  const text=Triage.cleanInput(value);
   if(!text)return;
   let k=1;
   if(/^[a-f0-9]{64}$/i.test(text))k=4;
@@ -629,6 +637,7 @@ for(const [key,value,hint] of [
   ["demoMailDomain","sample@gmail.com","Select Check public sources. Only gmail.com is shared. Compare mail routing, sender policies and disposable-domain evidence."],
   ["demoHash",eicar,"Expect an exact EICAR test signature match locally. No download required."],
   ["demoLink","https://northline.example@benefits-check.example/pay","The actual host is benefits-check.example. Look for the embedded credentials warning."],
+  ["demoImpersonation","notice.northlinecom.billing.invalid","Read the hostname from the right. This example ends in billing.invalid. The company-like label is a warning sign, not a confirmed verdict."],
   ["demoEmail","From: HR <hr@northline.example>\nReply-To: forms@outside.example\nAuthentication-Results: gateway; dmarc=fail\n\nPlease reply today.","Look for a different reply domain and a reported DMARC failure."]
 ])$(key).onclick=()=>{acceptText(value,true);$("expected").textContent=hint;};
 bookList();edit(0);coverage();route();

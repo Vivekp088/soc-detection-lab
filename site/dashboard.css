@@ -107,6 +107,7 @@ main{max-width:1580px;width:92%;padding-top:clamp(14px,2vw,36px)}
 .provider .risk{color:#992032;background:#ffe2e6}
 .provider .missing{color:#774003;background:#fff0ce}
 .provider .pending{color:#074980;background:#deedff}
+.provider .context{color:#344863;background:#e5ecf5}
 .provider small{font-size:12px;letter-spacing:0;color:#465874}
 #assessment:not(:empty){background:#eff5fc;border-radius:14px;padding:15px;margin-bottom:16px}
 #assessment p:last-child,.provider p:last-child{margin-bottom:0}

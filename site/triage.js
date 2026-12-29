@@ -2,8 +2,33 @@
 // Pure evidence extraction. No network, navigation or HTML rendering.
 const Triage = (() => {
   const sha = /^[a-f0-9]{64}$/i;
+  function cleanInput(raw){
+    const text=raw.trim();
+    if(/[\r\n]/.test(text))return text;
+    return text.replace(/^#{1,6}[ \t]+/,"").replace(/^hxxp(s?):\/\//i,"http$1://").replaceAll("[.]",".");
+  }
+  function domainReview(host){
+    const labels=host.split(".");
+    const flags=[],facts=[];
+    // Limit this explanation to familiar single-label suffixes. Do not
+    // guess a registrable boundary for multi-label or private suffixes.
+    if(labels.length>=3&&["info","com","org","net","example","invalid"].includes(labels.at(-1))){
+      const end=labels.slice(-2).join(".");
+      const prefix=labels.slice(0,-2);
+      facts.push("Hostname ends in "+end+". Labels to its left are subdomains.");
+      for(const label of prefix){
+        const stem=label.match(/^([a-z][a-z0-9-]{2,})com$/);
+        if(stem&&prefix.length>=2){
+          flags.push("Possible impersonation. “"+label+"” is a subdomain label under "+end+", not the domain "+stem[1]+".com. Verify the claimed sender separately.");
+        }
+      }
+      if(prefix.slice(1).some(x=>["com","net","org","info"].includes(x)))
+        flags.push("A domain-like name appears before "+end+". Check the actual destination.");
+    }
+    return {flags,facts};
+  }
   function link(raw) {
-    const value = raw.trim();
+    const value = cleanInput(raw);
     if (!value || value.length > 4096 || /[\s\\]/.test(value))
       throw Error("Enter one website or HTTP(S) URL without spaces.");
     let u;
@@ -12,13 +37,13 @@ const Triage = (() => {
     if (!["http:", "https:"].includes(u.protocol) || !u.hostname.includes(".") ||
         !/^[a-z0-9.-]+$/.test(u.hostname)) throw Error("Use a domain or IPv4 address with HTTP(S).");
     const host = u.hostname.replace(/\.$/, "");
-    const flags = [];
+    const {flags,facts}=domainReview(host);
     if (u.username || u.password) flags.push("Embedded credentials obscure the destination.");
     if (u.protocol === "http:") flags.push("Unencrypted HTTP.");
     if (host.split(".").some(x => x.startsWith("xn--"))) flags.push("Internationalized name. Verify spelling.");
     if (/^[0-9.]+$/.test(host)) flags.push("Numeric destination. Verify ownership.");
     if (u.port) flags.push("Non-default port.");
-    return {indicators:[host], flags, facts:["Destination: " + host,
+    return {indicators:[host], flags, facts:["Destination: " + host,...facts,
       "Scheme: " + u.protocol.slice(0,-1), "Path, query and fragment omitted. No site visited."]};
   }
   function email(raw) {
@@ -40,6 +65,9 @@ const Triage = (() => {
       const domain = match[1].toLowerCase();
       domains.add(domain);
       facts.push(field + " domain: " + domain);
+      const review=domainReview(domain);
+      facts.push(...review.facts);
+      flags.push(...review.flags);
       return domain;
     }
     const from = address("from"), reply = address("reply-to");
@@ -62,7 +90,7 @@ const Triage = (() => {
     }
     if (urls.length > 20) flags.push("Only the first 20 links inspected.");
     facts.push("Literal links: " + urls.length, "Headers are unverified. Encoded MIME parts and attachments are not inspected.");
-    return {flags:[...new Set(flags)], facts, indicators:[...domains],mailDomains};
+    return {flags:[...new Set(flags)],facts:[...new Set(facts)],indicators:[...domains],mailDomains};
   }
   async function file(blob, digest) {
     if (!blob && !sha.test(digest.trim())) throw Error("Select a file or enter a SHA-256 digest.");
@@ -102,6 +130,6 @@ const Triage = (() => {
     }
     return {flags, facts:["Imported • "+report.indicator+" • "+new Date(report.checked).toISOString(),...facts]};
   }
-  return {link,email,file,combine};
+  return {link,email,file,combine,cleanInput};
 })();
 if(typeof module!=="undefined") module.exports=Triage;
