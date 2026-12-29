@@ -36,6 +36,7 @@ class ReputationTests(unittest.TestCase):
     @patch("reputation.request")
     def test_ip(self, request):
         request.return_value = {"data": {"ipAddress": "8.8.8.8", "totalReports": 0,
-                                         "abuseConfidenceScore": 0}}
+                                         "countryCode": "US", "abuseConfidenceScore": 0}}
         result = reputation.collect("8.8.8.8", {"AbuseIPDB": "stub"})
         self.assertEqual(result["sources"][0]["status"], "unknown")
+        self.assertEqual(result["sources"][0]["context"]["country"], "US")

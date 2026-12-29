@@ -22,7 +22,7 @@ const cases = [
       "Company policy":"Payroll requires a callback using the directory number. The sender asks Maya to bypass that control."
     },
     events:[["08:41","Gateway","Message delivered under a monitoring policy."],["08:44","Finance","Maya reported the request without replying."],["08:48","Directory callback","Alex denies requesting a change. No payment edits recorded."]],
-    key:"benefits-check.example", choices:["Reply to ask for proof","Hold the change, report impersonation and search related mail","Delete only Maya’s copy"], best:1,
+    key:"benefits-check.example", choices:["Reply directly to the sender and ask for signed bank documents","Hold the change, report impersonation and search related mail","Delete only Maya’s copy"], best:1,
     lesson:"The director denied the request through a trusted channel. Replying would reach the outside address. Review other recipients before closing the case."
   },
   {
@@ -35,7 +35,7 @@ const cases = [
       "Process history":"The endpoint recorded a process start for the downloaded file and a connection to benefits-check.example. No later telemetry is available."
     },
     events:[["08:47","Mail","External invoice delivered to Ben."],["08:51","Endpoint","Invoice_731.pdf.exe started on OPS-04."],["08:52","Proxy","Outbound connection to benefits-check.example."],["08:54","Sensor","Heartbeat lost. Cause unknown."]],
-    key:"benefits-check.example", choices:["Isolate through IT, preserve evidence and scope the connection","Delete the download and close","Assume the missing heartbeat means containment"],best:0,
+    key:"benefits-check.example", choices:["Isolate through IT, preserve evidence and scope the connection","Remove the local download, then wait for another sensor heartbeat","Assume the missing heartbeat means containment"],best:0,
     lesson:"Execution plus a related connection warrants escalation. Deleting a file cannot undo a process start. Confirm isolation with IT and check sensor health."
   },
   {
@@ -48,7 +48,7 @@ const cases = [
       "HR calendar":"Enrollment ended last week. HR directs staff to the bookmarked portal and confirms no extension."
     },
     events:[["08:50","Chat","Guest shared poster with 12 staff."],["08:55","Staff report","Iris did not scan it."],["08:58","IT","Personal phone activity is outside company logs."]],
-    key:"benefits-check.example",choices:["Scan it on a personal phone","Close because the image is a PNG","Report the post and check who followed it"],best:2,
+    key:"benefits-check.example",choices:["Ask the guest to verify the poster through the same chat thread","Close because the image is a PNG","Report the post and check who followed it"],best:2,
     lesson:"Verify through the known HR portal. Ask about scans and submitted credentials privately. A clean desktop history cannot rule out phone activity."
   },
   {
@@ -61,7 +61,7 @@ const cases = [
       "Identity log":"A new browser attempted to sign in. MFA was denied. No successful session appears in the supplied time range."
     },
     events:[["09:02","Proxy","DES-01 visited benefits-check.example."],["09:04","Employee","Password entered on the external form."],["09:06","Identity","Unrecognized MFA request denied."]],
-    key:"benefits-check.example",choices:["Close because MFA blocked one attempt","Escalate exposure, reset via IT and review active sessions","Block only the URL"],best:1,
+    key:"benefits-check.example",choices:["Close because MFA blocked one attempt","Escalate exposure, reset via IT and review active sessions","Block the destination and wait for further sign-in alerts before recovery"],best:1,
     lesson:"Treat the password as exposed. Use the approved recovery channel, revoke suspect sessions and review sign-ins. A denied prompt alone cannot establish account takeover."
   },
   {
@@ -74,13 +74,29 @@ const cases = [
       "Independent check":"Leo opened his saved workspace shortcut. The same document was present and procurement confirmed the share on a known number."
     },
     events:[["09:10","Workspace","Procurement shared schedule with Sales."],["09:11","Gateway","Notification delivered."],["09:17","Callback","Procurement confirmed the recipient and document."]],
-    key:"docs.northline.example",choices:["Document independent confirmation and close as expected","Block all document shares","Trust every future email from this sender"],best:0,
+    key:"docs.northline.example",choices:["Document independent confirmation and close as expected","Quarantine all shares from Procurement until the supplier is verified","Trust every future email from this sender"],best:0,
     lesson:"The service record and independent callback support this specific share. Avoid blanket allowlists or blocks."
   }
 ];
-const work = cases.map(() => ({owner:"Unassigned", notes:"", examined:[], attempts:[], resolved:false}));
-let selected = 0;
-function queue() {
+function read(key,fallback) {
+  try {return JSON.parse(localStorage.getItem("soc.v4."+key)) ?? fallback;}
+  catch {return fallback;}
+}
+function write(key,value) {
+  try {localStorage.setItem("soc.v4."+key,JSON.stringify(value));return true;}
+  catch {$("notice").textContent="Storage unavailable. Export before leaving.";return false;}
+}
+function fresh(){return cases.map(()=>({owner:"Unassigned",notes:"",examined:[],attempts:[],resolved:false,classification:"",confidence:"Low",log:[],traced:false}));}
+const work = read("shift",fresh());
+let selected = read("selected",0);
+function persist(){write("shift",work);write("selected",selected);}
+function logEntry(text,i=selected) {
+  work[i].log.push(new Date().toISOString()+" · "+text);
+  persist();
+}
+function queue(sync=false) {
+  persist();
+  const matches=[];
   const open = work.filter(w=>!w.resolved).length;
   const high = cases.filter((c,i)=>c.severity==="High" && !work[i].resolved).length;
   $("stats").replaceChildren();
@@ -95,6 +111,7 @@ function queue() {
     const w = work[i];
     if (![true,!w.resolved,c.severity==="High",w.owner==="Me"][$("filter").selectedIndex]) return;
     if (![c.name,c.user,c.host,c.key,c.id].join(" ").toLowerCase().includes(term)) return;
+    matches.push(i);
     const row = action(c.name,()=>select(i,true));
     row.setAttribute("aria-pressed",String(i===selected));
     row.prepend(node("small",c.severity+" · #"+c.id+" · "+c.events[0][0],c.severity),document.createElement("br"));
@@ -103,9 +120,12 @@ function queue() {
   });
   const n = $("reports").childElementCount;
   $("count").textContent = n+" of "+cases.length;
+  $("case").hidden=!n;
+  if(sync && n && !matches.includes(selected)) return select(matches[0],false);
   if (!n) $("reports").append(node("p","No matches. Clear search or change the filter."));
 }
 function view(index) {
+  if(index===1 && !work[selected].traced){work[selected].traced=true;logEntry("Timeline opened");}
   ["inspect","activity","decision"].forEach((id,j)=>{
     $(id).hidden = j!==index;
     const tab = $("views").children[j];
@@ -117,10 +137,16 @@ function view(index) {
 function decide() {
   const c = cases[selected], w = work[selected];
   $("actions").replaceChildren();
+  $("progress").textContent=w.examined.length+"/3 clues · "+(w.traced?"Timeline checked":"Open Trace")+" · Inspect two clues, review the timeline and record your reasoning before deciding.";
   c.choices.forEach((choice,i)=>{
     const button = action(choice,()=>{
+      if(w.examined.length<2 || !w.traced || !w.classification || w.notes.trim().length<15){
+        $("result").textContent="Inspect two clues, open Trace, choose a classification and add at least 15 characters of reasoning.";
+        return;
+      }
       w.attempts.push(choice);
-      w.resolved = i===c.best;
+      w.resolved = i===c.best && w.classification===(c.id==="245"?"Expected activity":"Suspected incident");
+      logEntry(w.classification+" · "+w.confidence+" confidence · "+choice+" · "+(w.resolved?"Reviewed":"Reconsider"));
       decide();
       queue();
     });
@@ -138,12 +164,15 @@ function select(i,focus) {
   $("brief").textContent = c.brief;
   $("owner").value = w.owner;
   $("note").value = w.notes;
+  $("classification").value=w.classification;
+  $("confidence").value=w.confidence;
+  $("attach").textContent="Attach summary to #"+c.id;
   $("artifact").replaceChildren(...c.sample.map((text,j)=>node(["small","strong","code","div"][j],text,c.id==="243"&&j===1?"poster":"")));
   $("clues").replaceChildren();
   $("finding").textContent = "";
   for (const [label,detail] of Object.entries(c.clues)) {
     const clue = action(label,()=>{
-      if (!w.examined.includes(label)) w.examined.push(label);
+      if (!w.examined.includes(label)) {w.examined.push(label);logEntry("Examined "+label);decide();}
       clue.textContent = "✓ "+label;
       $("finding").textContent = detail;
     });
@@ -168,14 +197,16 @@ function select(i,focus) {
     if(matchMedia("(max-width:760px)").matches) $("case").scrollIntoView();
   }
 }
-$("owner").onchange = ()=>{work[selected].owner = $("owner").value; queue();};
-$("note").oninput = ()=>{work[selected].notes = $("note").value;};
-$("find").oninput = queue;
-$("filter").onchange = queue;
+$("owner").onchange = ()=>{work[selected].owner = $("owner").value; logEntry("Assigned to "+work[selected].owner); queue(true);};
+$("note").oninput = ()=>{work[selected].notes = $("note").value;persist();};
+for(const field of ["classification","confidence"]) $(field).onchange=()=>{work[selected][field]=$(field).value;work[selected].resolved=false;decide();queue(true);};
+$("find").oninput = ()=>queue(true);
+$("filter").onchange = ()=>queue(true);
 $("trace").onclick = ()=>view(1);
 $("respond").onclick = ()=>view(2);
 $("retry").onclick = ()=>{
-  Object.assign(work[selected],{examined:[],attempts:[],resolved:false});
+  Object.assign(work[selected],{examined:[],attempts:[],resolved:false,traced:false,classification:"",notes:""});
+  logEntry("Report reopened");
   select(selected,true);
 };
 $("save").onclick = ()=>{
@@ -186,4 +217,4 @@ $("save").onclick = ()=>{
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 };
-select(0,false);
+select(selected,false);

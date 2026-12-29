@@ -48,7 +48,7 @@ def verdict(number):
     return "flagged" if number else "no flags"
 
 
-def lookup(name, key, value, kind):
+def lookup(name, key, value, kind, context):
     if name == "VirusTotal":
         try:
             response = request("https://www.virustotal.com/api/v3/" + kind + "/" + value,
@@ -60,15 +60,24 @@ def lookup(name, key, value, kind):
         record = response["data"]
         if record["id"].lower() != value:
             return "unknown"
-        stats = record["attributes"]["last_analysis_stats"]
+        attrs = record["attributes"]
+        if kind == "ip_addresses":
+            context.update(country=attrs.get("country"), network=attrs.get("as_owner"),
+                           asn=attrs.get("asn"))
+        stats = attrs["last_analysis_stats"]
         counts = [stats.get(k) for k in ("malicious", "suspicious", "harmless", "undetected")]
         if any(type(n) is not int or n < 0 for n in counts) or not sum(counts):
             return "unknown"
+        context.update(detections=sum(counts[:2]), assessed=sum(counts))
         return verdict(sum(counts[:2]))
     if name == "AbuseIPDB":
         result = request("https://api.abuseipdb.com/api/v2/check?ipAddress=" + value +
                          "&maxAgeInDays=90", {"Key": key, "Accept": "application/json"})["data"]
-        if result["ipAddress"] != value or not result["totalReports"]:
+        if result["ipAddress"] != value:
+            return "unknown"
+        context.update(country=result.get("countryCode"), network=result.get("isp"),
+                       reports=result.get("totalReports"), score=result.get("abuseConfidenceScore"))
+        if not result["totalReports"]:
             return "unknown"
         return verdict(result["abuseConfidenceScore"])
     resource, field = ("payload", "sha256_hash") if kind == "files" else ("host", "host")
@@ -88,11 +97,14 @@ def collect(value, credentials):
     for name, key in credentials.items():
         if not key or (name == "AbuseIPDB" and kind != "ip_addresses"):
             continue
+        context = {}
         try:
-            state = lookup(name, key, value, kind)
+            state = lookup(name, key, value, kind, context)
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             state = "unavailable"
-        rows.append({"name": name, "status": state})
+        rows.append({"name": name, "status": state, "context": {
+            k: v for k, v in context.items()
+            if (type(v) is int and v >= 0) or (isinstance(v, str) and len(v) <= 100)}})
     return {"indicator": value, "checked": datetime.datetime.now(
         datetime.timezone.utc).isoformat(timespec="seconds"), "sources": rows}
 

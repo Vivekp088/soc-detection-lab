@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'; connect-src 'none'">
 <title>Incident queue · SOC Detection &amp; Response Lab</title>
 <link rel="stylesheet" href="operations.css">
-<script defer src="operations.js"></script>
+<script defer src="triage.js"></script><script defer src="operations.js"></script><script defer src="lab.js"></script>
 </head>
 <body>
 <header>
@@ -15,8 +15,14 @@
 </header>
 <nav aria-label="Lab tools">
 <small>Operations</small>
-<a aria-current="page" href="#inbox">Incident queue</a>
-<a href="desk.html">Indicator analysis</a>
+<a href="#overview">Overview</a>
+<a aria-current="page" href="#queue">Incidents</a>
+<a href="#investigate">Investigate</a>
+<a href="#logs">Log lab</a>
+<a href="#reportsView">Reports</a>
+<a href="#kb">Knowledge base</a>
+<small>Engineering</small>
+<a href="desk.html">Detection desk</a>
 <a href="workspace.html">Event explorer</a>
 <a href="shift.html">Rule tuning</a>
 <small>Practice</small>
@@ -27,6 +33,8 @@
 <a href="guide.html">Field guide</a>
 </nav>
 <main>
+<div id="notice" role="status"></div>
+<div id="queue" class="page">
 <div class="line"><div><small>Tuesday &nbsp; / &nbsp; Morning shift</small>
 <h1>Incident queue</h1></div><button id="save">Export shift ↓</button></div>
 <div class="stats" id="stats" aria-live="polite"></div>
@@ -41,6 +49,7 @@
 <div class="line"><small id="meta"></small><select id="owner" aria-label="Assigned analyst"><option>Unassigned</option><option>Me</option><option>IT lead</option></select></div>
 <h2 id="title" tabindex="-1"></h2>
 <p id="brief"></p>
+<div class="shortcuts"><a href="#investigate" id="pivot">Inspect domain ↗</a><a href="#reportsView">Case log</a><a href="#kb">Write KB</a></div>
 <div id="views" role="group" aria-label="Investigation views">
 <button aria-pressed="true">Inspect</button><button aria-pressed="false">Trace</button><button aria-pressed="false">Respond</button>
 </div>
@@ -56,13 +65,75 @@
 <button id="respond" class="primary">Choose a response →</button>
 </div>
 <div id="decision" hidden>
+<h3>Record your assessment</h3>
+<p id="progress"></p>
+<label>Classification<select id="classification"><option value="">Select a finding</option><option>Suspected incident</option><option>Expected activity</option><option>Needs evidence</option></select></label>
+<label>Confidence<select id="confidence"><option>Low</option><option>Medium</option><option>High</option></select></label>
+<label>Evidence, impact and next action<textarea id="note" maxlength="1400" rows="3" placeholder="Cite a finding and explain what it changes."></textarea></label>
 <h3>What would you do first?</h3><div id="actions"></div>
 <div id="result" aria-live="polite"></div>
-<label>Shift notes<textarea id="note" maxlength="1400" rows="3" placeholder="Record evidence, uncertainty and the next owner. Use fictional data only."></textarea></label>
+
 <button id="retry">Retry this report</button>
 </div>
 </section>
 </div>
-<footer>Fictional evidence · No messages, scans or containment actions are sent. Reload clears the shift. Export includes your notes.</footer>
+</div>
+<div class="page" id="overview" hidden>
+<small>Northline Studio / Shift briefing</small><h1>Overview</h1>
+<div id="totals" class="stats"></div>
+<div class="split"><section><h2>Next to triage</h2><div id="priority"></div></section>
+<section><h2>Assets &amp; identities</h2><p>Open a device to see its related reports.</p><div id="assets"></div></section></div>
+<section><h2>Morning replay</h2><p>Move through the shift to reconstruct the sequence. The queue retains the complete case files.</p><label>Events revealed<input id="clock" type="range" min="1" value="1"></label><div class="line"><button id="play">Play timeline</button><span id="when"></span></div><ol id="replay"></ol></section>
+</div>
+<div class="page" id="investigate" hidden>
+<small>Evidence desk / Local analysis</small><h1>Investigate</h1>
+<div class="split"><section>
+<label>Evidence type<select id="kind"><option>IP address</option><option>Website</option><option>URL</option><option>Email</option><option>File</option><option>Image</option></select></label>
+<label id="upload" hidden>Local file up to 25 MiB<input id="blob" type="file"></label>
+<label><span id="hint">IPv4 address</span><textarea id="raw" rows="4" spellcheck="false"></textarea></label>
+<button id="run" class="primary">Analyze</button> <button id="example">Try example</button> <button id="clear">Clear</button>
+<p>Files and messages stay in memory. No sites are visited. No file is executed or submitted.</p>
+<details><summary>Connect existing provider results</summary>
+<p>Run python reputation.py in the repository with your existing authorized keys. Share only an approved public IPv4, host or SHA-256 after reviewing the provider list. Import report.json here within 24 hours. No keys belong in this form.</p>
+<p>VirusTotal, AbuseIPDB and URLhaus support collection. For other providers, use the same normalized JSON format. Raw vendor exports require mapping first.</p>
+<code>{"indicator":"192.0.2.14","checked":"UTC timestamp","sources":[{"name":"RDAP","status":"unknown","context":{"country":"US","network":"Example"}}]}</code>
+</details>
+<label>Import matching reports<input id="imports" type="file" multiple accept=".json" disabled></label>
+<p id="importMsg" role="status"></p>
+</section>
+<section><h2>Combined findings</h2><div id="output" role="status">Choose a sample or enter an indicator.</div>
+<button id="attach" disabled>Attach summary</button><p>Only the displayed summary is copied to the case log. Review it before exporting.</p></section></div>
+<section><h2>Source coverage</h2><p>Collection time refers to the imported snapshot. Country reflects network attribution, not a person's location. Missing reports and zero detections cannot establish safety.</p><div id="coverage"></div></section>
+</div>
+<div class="page" id="logs" hidden>
+<small>Historical telemetry / Network</small><h1>Log lab</h1>
+<section><h2>AWS Honeypot Attack Data</h2>
+<p><a href="https://www.kaggle.com/datasets/casimian2000/aws-honeypot-attack-data" target="_blank" rel="noopener noreferrer">Kaggle · casimian2000 ↗</a> · Version 1 · AWS_Honeypot_marx-geo.csv</p>
+<div class="stats"><div><b>451,581</b>Records</div><div><b>9</b>Hosts</div><div><b>327,991</b>TCP rows</div><div><b>69,602</b>Unique source IPs</div></div>
+<p><a href="https://www.coscipress.com/api/file/download/20260827/15220590ed22357-1cc5-42c2-8c21-aea411e068e4/JSC-36.pdf" target="_blank" rel="noopener noreferrer">Published benchmark · Figure 6 ↗</a> · Totals include repeated observations. Compare with the sample below. A network event alone does not establish compromise.</p>
+<label>Load an extracted CSV locally · first 2 MiB, up to 5,000 rows<input type="file" id="csv" accept=".csv"></label>
+<div id="csvStatus" role="status"></div><label>Filter by address, host, country or protocol<input id="logQuery" type="search"></label>
+<div id="logRows"></div></section></div>
+<div class="page" id="reportsView" hidden>
+<small>Shift handoff / Documentation</small><h1>Reports</h1>
+<section><h2>Incident handling record</h2><label>Case<select id="record"></select></label><div id="recordText"></div>
+<label>Log an action<textarea rows="2" maxlength="700" id="actionText" placeholder="Who did what, when, and what remains unverified?"></textarea></label>
+<button id="logAction">Add timestamped entry</button> <button id="download">Export report</button> <button id="toKB">Draft KB from case</button>
+</section>
+<section><h2>Worked example · INC-244</h2>
+<code>09:02  PROXY   DES-01  host=benefits-check.example
+09:04  STAFF   Password submission reported
+09:06  AUTH    MFA denied · unfamiliar browser</code>
+<p><strong>09:08 · Triage</strong> High priority. Iris confirmed password entry. A denied prompt cannot establish whether other sessions succeeded.</p>
+<p><strong>09:12 · Handling</strong> Identity lead initiated recovery through the company portal and requested session revocation. Preserved sign-in records. Temporary interruption to Design expected.</p>
+<p><strong>09:25 · Handoff</strong> Keep open pending revocation confirmation, review of successful sign-ins and checks for other recipients. Escalate unexplained sessions to IT. See KB-001.</p>
+</section><section><h2>Shift review</h2><p id="score"></p><button id="reset">Reset shift</button></section></div>
+<div class="page" id="kb" hidden>
+<small>Team procedures / Local library</small><h1>Knowledge base</h1>
+<div class="split"><section><label>Search procedures<input type="search" id="kbFind"></label><button id="newKB">New article</button><div id="articles"></div></section>
+<section><h2 id="kbTitle">Article</h2><div id="fields"></div>
+<button id="saveKB" class="primary">Save article</button> <button id="exportKB">Export text</button><p role="status" id="kbMsg"></p>
+</section></div></div>
+<footer>Training workspace · Shift notes and articles are stored in this browser. Keep sensitive information out of records. No actions are sent to company systems.</footer>
 </main>
 </body></html>

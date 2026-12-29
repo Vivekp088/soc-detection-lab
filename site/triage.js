@@ -75,16 +75,22 @@ const Triage = (() => {
   }
   function combine(item, report, now=Date.now()) {
     if (!item.indicators.includes(report.indicator) || !Array.isArray(report.sources) ||
-        report.sources.length<1 || report.sources.length>3) throw Error("Report does not match this evidence.");
+        report.sources.length<1 || report.sources.length>10) throw Error("Report does not match this evidence.");
     const names = new Set();
     const age = now - Date.parse(report.checked);
     if (!Number.isFinite(age) || age<0 || age>86400000) throw Error("Use a report collected within the past 24 hours.");
     const facts = [], flags = [];
     for (const row of report.sources) {
-      if (!["VirusTotal","URLhaus","AbuseIPDB"].includes(row.name) || names.has(row.name) ||
+      if (!["VirusTotal","URLhaus","AbuseIPDB","Talos","OTX","GreyNoise","RDAP","ThreatFox","MalwareBazaar","urlscan"].includes(row.name) || names.has(row.name) ||
           !["flagged","no flags","unknown","unavailable"].includes(row.status)) throw Error("Invalid source report.");
       names.add(row.name);
       facts.push(row.name + ": " + row.status);
+      for (const [field,value] of Object.entries(row.context || {})) {
+        if (!["country","network","asn","reports","score","detections","assessed"].includes(field) ||
+            !(typeof value==="string" && value.length<=100 || Number.isSafeInteger(value) && value>=0))
+          throw Error("Invalid context");
+        facts.push(row.name+" · "+field+" = "+value);
+      }
       if (row.status==="flagged") flags.push(row.name+" flagged this indicator.");
     }
     return {flags, facts:["Imported • "+report.indicator+" • "+new Date(report.checked).toISOString(),...facts]};

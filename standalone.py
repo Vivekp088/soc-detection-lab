@@ -16,6 +16,7 @@ def build(destination):
     for page in destination.glob("*.html"):
         html = page.read_text(encoding="utf-8").replace('href="index.html"', 'href="lessons.html"')
         html = html.replace('href="index.html?sample=', 'href="workspace.html?sample=')
+        html = html.replace("All examples are fictional. ", "")
         if page.name != "operations.html":
             html = html.replace("</header>", '<a href="operations.html">Incident queue</a></header>', 1)
         page.write_text(html, encoding="utf-8")

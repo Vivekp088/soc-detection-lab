@@ -77,6 +77,8 @@ const engine = process.env.TEST_BROWSER || "chromium";
     assert.deepEqual(errors,[]);
     await p.goto("http://127.0.0.1:8765/operations.html");
     network.length=0;
+    await p.fill("#find","Leo");
+    assert.match(await p.innerText("#title"),/Unexpected document/);
     await p.fill("#find","benefits-check.example");
     assert.equal(await p.locator("#reports button").count(),4);
     await p.fill("#find","");
@@ -90,20 +92,52 @@ const engine = process.env.TEST_BROWSER || "chromium";
         await p.setViewportSize({width,height:780});
         assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"operations "+width);
       }
+      await p.locator("#clues button").nth(1).click();
       await p.click("#trace");
       assert.equal(await p.locator("#links button").count(),i===4?0:3);
       await p.click("#respond");
+      await p.locator("#actions button").nth(best).click();
+      assert.match(await p.innerText("#result"),/Inspect two/);
+      await p.selectOption("#classification",i===4?"Expected activity":"Suspected incident");
+      await p.fill("#note","Reviewed the relevant logs and confirmed with IT.");
       await p.locator("#actions button").nth((best+1)%3).click();
       assert.match(await p.innerText("#result"),/Reconsider/);
       await p.locator("#actions button").nth(best).click();
       assert.match(await p.innerText("#result"),/Recommended/);
     }
     await p.selectOption("#filter","Mine");
+    await p.locator("#reports button").first().click();
+    await p.locator("#views button").last().click();
     assert.equal(await p.locator("#reports button").count(),1);
     await p.click("#retry");
     assert.match(await p.innerText("#stats"),/4\s*Reviewed/);
     assert.deepEqual(errors,[]);
     assert.deepEqual(network,[]);
+    await p.reload();
+    assert.match(await p.innerText("#stats"),/4\s*Reviewed/);
+    for(const hash of ["overview","investigate","logs","reportsView","kb"]){
+      await p.click('nav a[href="#'+hash+'"]');
+      await p.locator("#"+hash).waitFor();
+      for(const width of widths){
+        await p.setViewportSize({width,height:780});
+        assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),hash+" "+width);
+      }
+    }
+    await p.click("#newKB");
+    await p.fill("#field0","Review identity");
+    await p.fill("#field4","Check logs");
+    await p.click("#saveKB");
+    await p.reload();
+    await p.getByText("KB-002 · Review identity").click();
+    assert.equal(await p.inputValue("#field4"),"Check logs");
+    await p.click('nav a[href="#logs"]');
+    await p.setInputFiles("#csv",{name:"sample.csv",mimeType:"text/csv",buffer:Buffer.from("datetime,host,srcstr,proto,cc\n09:10,sensor,192.0.2.14,TCP,US")});
+    await p.click("#logRows button");
+    assert.match(await p.innerText("#output"),/192.0.2.14/);
+    await p.selectOption("#kind","Image");
+    await p.click("#example");
+    await p.getByText(/Unknown or mismatched/).waitFor();
+    assert.deepEqual(errors,[]);
     console.log(engine+" desk passed");
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
