@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const { File } = require("node:buffer");
 const { webcrypto } = require("node:crypto");
 const context = vm.createContext({File,crypto:webcrypto,TextEncoder,TextDecoder,URL,atob});
-for(const name of ["triage","public-indicator","evidence"]){
+for(const name of ["triage","public-indicator","suffixes","legacy-digest","analysis","evidence"]){
   vm.runInContext(fs.readFileSync(path.join(__dirname,"../site",name+".js"),"utf8"),context);
 }
 const inspect=vm.runInContext("Evidence.inspect",context);
@@ -44,4 +44,31 @@ test("text input extracts links without retaining body",async()=>{
   assert.equal(result.mail.score,20);
   assert.deepEqual(Array.from(result.indicators),["example.net"]);
   assert.doesNotMatch(JSON.stringify(result),/\/private/);
+});
+
+test("256 synthetic language variants",()=>{
+  const r=vm.runInContext("Insight.benchmark()",context);
+  assert.deepEqual([r.hits,r.quiet],[176,80],r.errors.join("\n"));
+});
+test("local file identifiers match known values",async()=>{
+  const r=await inspect(4,"",new File(["abc"],"example.txt"));
+  assert.match(JSON.stringify(r),/900150983cd24fb0d6963f7d28e17f72/);
+  assert.match(JSON.stringify(r),/a9993e364706816aba3e25717850c26c9cd0d89d/);
+});
+
+test("bulk coverage, duplicates and time ordering",async()=>{
+  const r=await inspect(7,"2026-01-02T01:00:00.123Z,8.8.8.8,8.8.8.8\n2026-01-02T01:00:00Z,8.8.8.8\nmissing");
+  assert.equal(r.records[0].count,2);
+  assert.equal(r.records[0].start,"2026-01-02T01:00:00Z");
+  assert.equal(r.bulk.invalid,1);
+  const many=await inspect(7,Array.from({length:5010},(_,i)=>"h"+i+".example").join("\n"));
+  assert.equal(many.records.length,5000);
+  assert.equal(many.bulk.skipped,10);
+});
+test("scope and domain boundaries",async()=>{
+  for(const [host,expected] of [["mail.unit.co.uk","unit.co.uk"],["sub.user.github.io","user.github.io"],["a.city.kawasaki.jp","city.kawasaki.jp"]])
+    assert.equal((await inspect(1,host)).destination.domain,expected);
+  assert.match((await inspect(0,"2001:db8::1")).facts[0],/Documentation/);
+  assert.equal(vm.runInContext('publicKind("payroll.txt")',context),"");
+  assert.equal(vm.runInContext('publicKind("192.168.0.1")',context),"");
 });

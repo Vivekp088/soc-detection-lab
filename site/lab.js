@@ -17,7 +17,7 @@ function route(){
   }
   if(page.id==="overview")overview();
   if(page.id==="reportsView")report();
-  if(page.id==="investigate")$("attach").textContent="Attach summary to #"+cases[selected].id;
+  if(page.id==="investigate")$("attach").textContent="Attach to training #"+cases[selected].id;
   if(location.hash==="#inbox")$("inbox").scrollIntoView();
   else if(location.hash==="#devices")$("devices").scrollIntoView();
   else if(location.hash==="#replayPanel")$("replayPanel").scrollIntoView();
@@ -97,6 +97,7 @@ function coverage(){
   }
 }
 function clearResults(){
+  window.Workbench?.clear();
   for(const key of ["mailReview","guide","relations","chronology","handoff","picks","samplePreview"])$(key).replaceChildren();
   clearTimeout(checkTimer);activeRequest?.abort();activeRequest=null;
   $("lookup").disabled=true;
@@ -111,17 +112,19 @@ function clearResults(){
 }
 function resetInput(){
   clearResults();
-  $("blob").value=$("raw").value="";
+  $("trustedDomain").value=$("blob").value=$("raw").value="";
   updateFileHint();
 }
 function updateFileHint(){
   $("fileHint").textContent=$("kind").selectedIndex===3?"Drop or choose an email · .eml or .txt · 8 MiB max":"Drop or choose a local file · 25 MiB max";
-  $("upload").hidden=$("kind").selectedIndex<3;
-  $("hint").textContent=["IPv4 address","Domain name","Full URL","Plain email including headers","Or SHA-256 digest","Or SHA-256 digest","Choose a document above or paste a hash","Paste a list, CSV or log lines"][$("kind").selectedIndex];
+  $("upload").hidden=false;
+  window.Workbench?.help();
+  $("hint").textContent=["IPv4 or IPv6 address","Domain name","Full URL","Plain email including headers","Or SHA-256 digest","Or SHA-256 digest","Choose a document above or paste a hash","Paste a list, CSV or log lines"][$("kind").selectedIndex];
 }
+$("trustedDomain").oninput=clearResults;
 $("raw").oninput=e=>{
   clearResults();
-  $("blob").value="";if(e.inputType==="insertFromPaste")checkTimer=setTimeout(()=>[3,7].includes($("kind").selectedIndex)?analyze(null):acceptText($("raw").value),30);
+  $("blob").value="";if(e.inputType==="insertFromPaste")checkTimer=setTimeout(()=>[3,7].includes($("kind").selectedIndex)||$("trustedDomain").value?analyze(null):acceptText($("raw").value),30);
 };
 $("blob").onchange=()=>{
   $("raw").value="";
@@ -149,19 +152,19 @@ function renderMail(m){
 }
 function summarize(){
   renderMail(item.mail);
-  const rows=item.indicators.map(indicator=>({indicator,sources:[...snapshots.values()].filter(r=>r.indicator===indicator).flatMap(r=>r.sources)}));
+  const rows=item.indicators.slice(0,100).map(indicator=>({indicator,sources:[...snapshots.values()].filter(r=>r.indicator===indicator).flatMap(r=>r.sources)}));
   const flags=rows.flatMap(r=>r.sources.filter(s=>s.status==="flagged").map(s=>s.name));
   const conflict=rows.some(r=>r.sources.some(s=>s.status==="flagged")&&r.sources.some(s=>s.status==="no flags"));
   const out=$("output");
   out.replaceChildren(node("h3",item.indicators.includes(eicar)?"EICAR test digest recognized":conflict?"Sources disagree · investigate":flags.length?"Provider flags · review":item.flags.length?"Local warning · verify":"Local review · safety unverified"));
-  for(const x of item.indicators)out.append(node("code",x));
+  for(const x of item.indicators.slice(0,40))out.append(node("code",x));
   if($("kind").selectedIndex===0){
     const matches=logs.filter(row=>row[2]===item.indicators[0]);
     if(matches.length)out.append(node("p","Historical CSV · "+matches.length+" matching rows · "+[...new Set(matches.map(r=>r[5]))].slice(0,5).join(", ")+" · "+new Set(matches.map(r=>r[1])).size+" sensors"));
   }
   for(const x of item.flags)out.append(node("p","! "+x,"warning"));
   for(const x of item.facts)out.append(node("p",x));
-  for(const x of item.indicators){
+  for(const x of item.indicators.slice(0,100)){
     const r=rows.find(r=>r.indicator===x && r.sources.length);
     const countries=[...new Set((r?.sources||[]).map(s=>s.context?.country).filter(Boolean))];
     if(countries.length)out.append(node("p",(countries.length>1?"Location disagreement":"Network country")+" · "+countries.join(" / ")));
@@ -170,23 +173,25 @@ function summarize(){
   $("imports").disabled=!item.indicators.length;
   coverage();showChecks();
 }
-async function analyze(sample,auto=false){
+async function analyze(sample,auto=false,training=false){
   clearResults();
   const id=version,k=$("kind").selectedIndex,raw=Triage.cleanInput($("raw").value),file=sample||$("blob").files[0];
   try{
-    if(k===0&&!(raw.split(".").length===4&&raw.split(".").every(x=>/^(0|[1-9]\d{0,2})$/.test(x)&&Number(x)<256)))throw Error("Enter a dotted IPv4 address.");
+    $("stage").textContent="Validating input and extracting local evidence…";
     if(k===1&&!/^[a-z0-9.-]+$/i.test(raw))throw Error("Use URL mode for paths or credentials.");
     if(sample?.name==="reader-example.png")$("samplePreview").append(exampleCanvas());
     $("output").textContent=k===5?"Reading image locally · QR and English OCR may take a minute…":"Extracting evidence…";
     const result=await Evidence.inspect(k,raw,file,$("trustedDomain").value.trim());
     if(id!==version)return;
     if(result.indicators.includes(eicar))result.facts.unshift("EICAR test signature · exact SHA-256 match for the standard antivirus test file. No malware payload was loaded.");
-    item=result;prepareStudio(k);summarize();
+    item=result;
+    item.audit=[];item.done=[];item.uid=crypto.randomUUID();item.fromFile=Boolean(file);item.training=training;
+    prepareStudio(k);summarize();Workbench.render(k);
     const eligible=result.indicators.filter(publicKind);
 
-    if(auto&&$("automatic").checked&&(k<3||k===4&&!file)&&eligible.length===1&&result.indicators.length===1&&!result.edges?.length)lookupPublic();
-    else if(auto)revealFindings();
-  }catch(e){if(id===version)$("output").textContent=e.name==="Error"?e.message:"Analysis unavailable.";}
+    if(auto&&!file&&$("automatic").checked&&(k<3||k===4)&&eligible.length===1&&result.indicators.length===1&&!result.edges?.length)lookupPublic();
+    else revealFindings();
+  }catch(e){if(id===version){clearResults();$("stage").textContent=e.name==="Error"?e.message:"Analysis unavailable.";}}
 }
 $("run").onclick=()=>analyze(null,true);
 $("example").onclick=()=>{
@@ -194,11 +199,11 @@ $("example").onclick=()=>{
   resetInput();
   $("raw").value=["192.0.2.14","portal.example","https://northline.example@benefits-check.example/pay","From: HR <hr@northline.example>\nReply-To: forms@benefits-check.example\nAuthentication-Results: gateway; dmarc=fail\n\nPlease reply today."][k]||"";
   if(k===7)$("raw").value="2026-01-01T12:00:00Z,192.0.2.1,portal.example\n2026-01-01T12:01:00Z,portal.example";
-  if(k===6)return analyze(new File(["%PDF-1.4 /URI (https://portal.example/)"],"example.pdf"));
-  analyze(k>=4&&k!==7?new File(["Inert training text"],k===4?"Invoice.pdf.exe":"poster.png"):null);
+  if(k===6)return analyze(new File(["%PDF-1.4 /URI (https://portal.example/)"],"example.pdf"),false,true);
+  analyze(k>=4&&k!==7?new File(["Inert training text"],k===4?"Invoice.pdf.exe":"poster.png"):null,false,true);
 };
 $("pivot").onclick=()=>{
-  $("kind").selectedIndex=1;resetInput();$("raw").value=cases[selected].key;analyze();
+  $("kind").selectedIndex=1;resetInput();$("raw").value=cases[selected].key;analyze(null,false,true);
 };
 $("imports").onchange=async()=>{
   const id=version;
@@ -222,7 +227,7 @@ $("imports").onchange=async()=>{
   summarize();
 };
 $("attach").onclick=()=>{
-  if(!item)return;
+  if(!item||!item.training||!confirm("Copy these findings into the synthetic training log? This stores them separately in this browser."))return;
   if([...snapshots.values()].some(r=>Date.now()-Date.parse(r.checked)>86400000)){
     clearResults();$("output").textContent="Snapshot expired. Recheck before attaching.";return;
   }
@@ -326,7 +331,7 @@ function displayLogs(){
   for(const row of rows.slice(0,30)){
     const line=node("div","");
     line.append(node("code",row.join(" · ")),action("Inspect IP",()=>{
-      $("kind").selectedIndex=0;resetInput();$("raw").value=row[2];analyze();
+      $("kind").selectedIndex=0;resetInput();$("raw").value=row[2];analyze(null,false,true);
       if(item){item.facts.push("CSV observation · "+row.join(" · "));summarize();}
       location.hash="investigate";
     }));
@@ -524,7 +529,7 @@ function showChecks(){
   if(imported.length)assessment.append(node("p",imported.length+" imported results · verify timestamps in Advanced."));
   if(positive||item.flags.length)assessment.append(node("p","Avoid opening the item. Confirm the source independently and preserve evidence."));
   if(rows.length)assessment.append(node("p","DNS and registration are context only. URL paths are excluded. Network location cannot identify a person."));
-  const cards=node("div","","checks");
+  const cards=node("div","","sourceGroups");
   for(const t of active){
     const r=liveData.get(t.key);
     const card=node("div","","provider");
@@ -533,9 +538,14 @@ function showChecks(){
     if(values.length>1)card.append(node("code",t.value));
     card.append(node("p",r?.detail||t.c.description));
     if(r?.checked)card.append(node("small",r.checked));
-    cards.append(card);
+    const family=Workbench.family(t.c);
+    let group=Array.from(cards.children).find(g=>g.dataset.family===family);
+    if(!group){group=node("details","");group.dataset.family=family;group.append(node("summary",family),node("div","","checks"));cards.append(group);}
+    group.lastChild.append(card);
+    if(risk.includes(status)||review.includes(status)||unavailable.includes(status))group.open=true;
   }
   $("live").append(cards);studioReport(rows,title);
+  Workbench.assessment(positive,blocked,waiting,rows,imported);
   const skipped=all.filter(t=>!enabled(t.c));
   if(skipped.length){
     const link=node("a",[...new Set(skipped.map(t=>t.c.name+" · "+availability(t.c)))].join(" / ")+" →","manageLink");
@@ -556,6 +566,9 @@ async function lookupPublic(){
   settings();showChecks();revealFindings();
   const timeout=setTimeout(()=>controller.abort(),60000);
   async function query(t){
+    if(id!==version||controller.signal.aborted)return;
+    const entry={at:new Date().toISOString(),indicator:t.value,provider:t.c.name,status:"Request started"};
+    item.audit.push(entry);
     let row;
     try{
       const r=await fetch("/api/check",{method:"POST",body:t.value,redirect:"error",cache:"no-store",
@@ -567,7 +580,7 @@ async function lookupPublic(){
       row={...source,checked:new Date(data.checked).toISOString()};
     }catch{row={name:t.c.name,status:"Unavailable",detail:"No usable response. Retry later."};}
     if(id!==version)return;
-    liveData.set(t.key,row);
+    entry.status=row.status;liveData.set(t.key,row);
     const cf=liveData.get(t.value+"|0"),google=liveData.get(t.value+"|1");
     if(cf?.status==="Zero address"&&google?.status==="Resolves"){
       cf.status="Filter signal";cf.detail="Cloudflare returned a zero address while the comparison resolver returned a record.";
@@ -585,10 +598,11 @@ async function lookupPublic(){
   await Promise.all(Array.from({length:Math.min(6,jobs.length)},async()=>{while(queue.length&&id===version)await query(queue.shift());}));
   clearTimeout(timeout);
   if(id!==version)return;
+  for(const t of jobs)if(liveData.get(t.key)?.status==="Checking")liveData.set(t.key,{name:t.c.name,status:"Unavailable",detail:"Time limit reached."});
   activeRequest=null;settings();showChecks();
 }
 function recordSummary(){
-  return [...(item.mail?[$("mailReview").innerText]:[]),$("assessment").innerText,...item.flags,...item.facts,...item.indicators,...(item.events||[]),...Array.from(liveData,([key,r])=>[key.split("|")[0],r.name,r.status,r.detail,r.checked].join(" · ")),item.note||"",
+  return [item.outcome.risk,item.outcome.category,...item.outcome.steps,...item.outcome.gaps,$("assessment").textContent,...item.flags,...item.facts,...item.indicators,...(item.events||[]),...Array.from(liveData,([key,r])=>[key.split("|")[0],r.name,r.status,r.detail,r.checked].join(" · ")),item.note||"",
     ...[...snapshots.values()].map(r=>Triage.combine(item,r).facts.join(" · "))].join("\n");
 }
 function checkedSummary(){
@@ -597,52 +611,40 @@ function checkedSummary(){
   catch{$("checkNote").textContent="An import has expired. Analyze again before saving.";return "";}
 }
 $("exportCheck").onclick=()=>{
-  const result=checkedSummary();
-  if(result)download("investigation.txt",new Date().toISOString()+"\n"+result);
+  Workbench.tab("Report");
 };
-const saved=read("incidents",[]);
+const saved=read("incidents",[]).filter(r=>!r.expires||r.expires>Date.now());
 function drawSaved(){
+  $("personalQueue").textContent="Personal investigations · "+saved.filter(r=>!r.practice).length;
   $("savedCases").replaceChildren();
   if(!saved.length)$("savedCases").append(node("p","Create an incident from Investigate to save the displayed findings here."));
   for(const record of saved){
-    if($("favorites").checked&&!record.star||!(record.id+" "+record.summary).toLowerCase().includes($("historySearch").value.toLowerCase()))continue;
+    if($("favorites").checked&&!record.star||!([record.id,record.title,record.status,record.disposition,record.summary].join(" ")).toLowerCase().includes($("historySearch").value.toLowerCase()))continue;
     const card=node("details","");
-    card.append(node("summary",record.id+" · "+record.type+" · "+record.status),node("code",record.date+"\n"+record.summary));
-    const update=action(record.status==="Open"?"Mark reviewed":"Reopen",()=>{
-      record.status=record.status==="Open"?"Reviewed":"Open";write("incidents",saved);drawSaved();
-    });
-    card.append(update,action("Export text",()=>download(record.id+".txt",[record.id,record.status,record.date,record.summary].join("\n"))));
-    historyTools(card,record);$("savedCases").append(card);
+    card.append(node("summary",record.id));
+    Workbench.caseTools(card,record);historyTools(card,record);$("savedCases").append(card);
   }
 }
-$("newIncident").onclick=()=>{
-  const result=checkedSummary();
-  if(!result)return;
-  const record={id:"INC-"+Date.now(),date:new Date().toISOString(),status:"Open",type:$("kind").value,summary:result,data:structuredReport()};
-  $("historySearch").value="";$("favorites").checked=false;
-  if(!write("incidents",[record,...saved]))return;
-  saved.unshift(record);drawSaved();location.hash="reportsView";
-  $("savedCases").firstElementChild.open=true;
-};
-drawSaved();
+$("newIncident").onclick=()=>Workbench.save();
 $("lookup").onclick=lookupPublic;
 $("automatic").onchange=()=>{
   $("fastMode").textContent=$("automatic").checked?"Automatic checks for single public hosts, IPv4 and pasted hashes only.":"Local checks only. Enable public checks in Investigate.";
 };
-function acceptText(value,auto=true){
+function acceptText(value,auto=true,training=false){
   const text=Triage.cleanInput(value);
   if(!text)return;
   let k=1;
   if(/^[a-f0-9]{64}$/i.test(text))k=4;
-  else if(/^\d+(\.\d+){3}$/.test(text))k=0;
+  else if(/^\d+(\.\d+){3}$/.test(text)||/^[a-f\d:.]*::?[a-f\d:.]*:/i.test(text)&&/^[a-f\d:.]+$/i.test(text)||text==="::1")k=0;
   else if(/^(from|subject|to|received|reply-to):/im.test(text)||/^[^\s@/:]+@[^\s@/]+$/.test(text))k=3;
   else if(text.includes("\n"))k=7;
+  else if(/\s/.test(text))k=3;
   else if(/[/:?@#]/.test(text))k=2;
   $("kind").selectedIndex=k;resetInput();
   $("raw").value=k===3&&!text.includes(":")&&!text.includes("\n")?"From: "+text:text;
   $("paste").value="";
   location.hash="investigate";
-  analyze(null,auto);
+  analyze(null,auto,training);
 }
 $("paste").oninput=e=>{
   clearTimeout(checkTimer);
@@ -689,18 +691,18 @@ for(const [key,value,hint] of [
   ["demoLink","https://northline.example@benefits-check.example/pay","The actual host is benefits-check.example. Look for the embedded credentials warning."],
   ["demoImpersonation","notice.northlinecom.billing.invalid","Read the hostname from the right. This example ends in billing.invalid. The company-like label is a warning sign, not a confirmed verdict."],
   ["demoEmail","From: HR <hr@northline.example>\nReply-To: forms@outside.example\nAuthentication-Results: gateway; dmarc=fail\n\nPlease reply today.","Look for a different reply domain and a reported DMARC failure."]
-])$(key).onclick=()=>{acceptText(value,true);$("expected").textContent=hint;};
+])$(key).onclick=()=>{acceptText(value,true,true);$("expected").textContent=hint;};
 $("qrExample").onclick=()=>{
   $("kind").selectedIndex=5;resetInput();
   const id=version;
   exampleCanvas().toBlob(blob=>{
     if(id!==version||!blob)return;
-    analyze(new File([blob],"reader-example.png",{type:"image/png"}));
+    analyze(new File([blob],"reader-example.png",{type:"image/png"}),false,true);
     $("expected").textContent="Look for qr.example from the QR code and portal.example from the printed text. No external reputation requests.";
   });
 };
 $("nestedExample").onclick=()=>{
-  acceptText("https://portal.example/?return=https%3A%2F%2Foutside.example%2Flogin",false);
+  acceptText("https://portal.example/?return=https%3A%2F%2Foutside.example%2Flogin",false,true);
   $("expected").textContent="Two different hosts should appear. No redirect was followed.";
 };
 bookList();edit(0);coverage();route();

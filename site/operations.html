@@ -6,11 +6,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'; connect-src 'self'; worker-src 'self'; img-src 'self' blob: data:">
 <title>Dashboard · SOC Detection &amp; Response Lab</title>
 <link rel="stylesheet" href="operations.css">
-<script defer src="triage.js"></script><script defer src="operations.js"></script><script defer src="public-indicator.js"></script><script defer src="evidence.js"></script><script defer src="studio.js"></script><script defer src="lab.js"></script>
+<script defer src="triage.js"></script><script defer src="operations.js"></script><script defer src="public-indicator.js"></script><script defer src="suffixes.js"></script><script defer src="legacy-digest.js"></script><script defer src="analysis.js"></script><script defer src="evidence.js"></script><script defer src="studio.js"></script><script defer src="lab.js"></script><script defer src="investigate.js"></script>
 <link rel="stylesheet" href="dashboard.css"><link rel="stylesheet" href="studio.css">
 <link rel="stylesheet" href="launcher.css">
 <script defer src="launcher.js"></script>
-</head>
+<link rel="stylesheet" href="investigate.css"></head>
 <body>
 <header class="top">
 <a class="brand" href="#overview"><svg width="31" height="34" viewBox="0 0 32 34" aria-hidden="true"><path d="M16 2 30 7v9Q29 26 16 32 3 26 2 16V7Z M6 17h6l3-7 3 12 3-6h5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>SOC <span>Detection &amp; Response </span>Lab</span></a>
@@ -32,7 +32,7 @@
 <a href="#queue">Incident queue</a>
 <a href="#investigate">Investigate</a>
 <a href="#email">Email triage · Gmail / EML</a>
-<a href="#logs">Log lab · CSV</a>
+<a href="#validationLab">Detection benchmarks</a><a href="#logs">Log lab · CSV</a>
 <a href="#reportsView">Reports &amp; handoff</a>
 <a href="#kb">Knowledge base</a><a href="#integrations">Settings · Integrations</a></div>
 <div><strong>Engineering</strong>
@@ -54,7 +54,7 @@
 <div id="notice" role="status"></div>
 <div id="queue" class="page" hidden>
 <div class="line"><div><small>Tuesday &nbsp; / &nbsp; Morning shift</small>
-<h1>Incident queue</h1></div><button id="save">Export shift ↓</button></div>
+<h1>Incident queue</h1><a href="#reportsView" id="personalQueue">Personal investigations</a><p>Training shift · synthetic incidents only</p></div><button id="save">Export shift ↓</button></div>
 <div class="stats" id="stats" aria-live="polite"></div>
 <div class="layout">
 <section id="inbox" aria-label="Reports">
@@ -128,20 +128,22 @@
 <section id="replayPanel"><h2>Morning replay</h2><p>Move through the shift to reconstruct the sequence. The queue retains the complete case files.</p><label>Events revealed<input id="clock" type="range" min="1" value="1"></label><div class="line"><button id="play">Play timeline</button><span id="when"></span></div><ol id="replay"></ol></section>
 </div>
 <div class="page" id="investigate" hidden>
-<div class="line"><div><small>Evidence desk</small><h1>Investigate</h1></div><a class="textLink" href="#integrations">Settings · Integrations →</a></div>
-<div id="examples" aria-label="Test examples"><strong>Try a check</strong><button id="demoFilter">Filter test</button><button id="demoIP">Public IP</button><button id="demoMailDomain">Email domain</button><button id="demoHash">EICAR hash</button><button id="demoLink">Disguised link</button><button id="demoImpersonation">Lookalike domain</button><button id="demoEmail">Email mismatch</button><button id="qrExample">QR &amp; text</button><button id="nestedExample">Nested link</button></div>
-<p id="expected" role="status"></p>
-<div class="split"><section>
+<div class="line"><div><small>Security operations / Evidence</small><h1>Investigate</h1></div><div class="tools"><a href="#reportsView">Cases</a> <a href="#validationLab">Benchmarks</a> <a href="#integrations">Integrations</a></div></div>
+<div class="permission"><label><input type="checkbox" id="automatic" autocomplete="off"> Automatically check single public hosts, IPv4 addresses and pasted hashes in this tab</label><p>Off by default. Providers can log the indicator. Files, emails, batches and extracted links require manual selection.</p></div><div id="privacyLine" role="status"></div>
+<div class="split">
+<section id="intake"><div class="line"><h2>Evidence</h2><button id="clear">Clear</button></div>
+<div id="typeGrid" role="group" aria-label="Quick evidence selection"></div>
 <label>Evidence type<select id="kind"><option>IP address</option><option>Website</option><option>URL</option><option>Email</option><option>File</option><option>Image</option><option>Document · PDF or Office</option><option>Bulk · logs or CSV</option></select></label>
-<label>Expected domain · optional, compared locally<input id="trustedDomain" spellcheck="false" placeholder="company.com"></label>
-<div id="samplePreview"></div><label id="upload" hidden><span id="fileHint">Drop or choose a local file · 25 MiB max</span><input id="blob" type="file"></label>
-<label><span id="hint">IPv4 address</span><textarea id="raw" rows="4" spellcheck="false"></textarea></label>
-<button id="run" class="primary">Analyze</button> <button id="example">Try example</button> <button id="clear">Clear</button>
-<p>Paste or choose a file to analyze locally. Files stay local. Image mode reads QR codes and English text. For Gmail, open the message → More (⋮) → Download message. Use .eml or .txt up to 8 MiB. Export spreadsheets as CSV. The submitted site is never visited.</p>
-<div class="permission">
-<label><input type="checkbox" id="automatic" autocomplete="off"> Auto-check public indicators in this tab</label>
-<p>Applies to individual pasted or entered hosts, links, IPv4 addresses, hashes and single-indicator examples. Only a host, public IPv4 or SHA-256 goes to enabled providers. They may log it. Keep sensitive data local. Emails, files, images, documents, batches and extracted destinations require a separate check.</p>
-<a href="#integrations">Manage sources</a></div>
+<label>Expected domain · optional, compared locally<input id="trustedDomain" spellcheck="false" autocomplete="off" placeholder="company.com"></label>
+
+<div id="samplePreview"></div>
+<label id="upload"><span id="fileHint">Drop or choose a local file</span><input id="blob" type="file"></label>
+<label><span id="hint">IPv4 or IPv6</span><textarea id="raw" rows="4" autocomplete="off" spellcheck="false"></textarea></label>
+<button id="run" class="primary">Analyze locally</button> <button id="example">Try example</button>
+<p id="contextHelp"></p><p id="stage" role="status"></p>
+<details id="practice"><summary>Practice with sample evidence</summary><div id="examples" aria-label="Test examples"><strong>Try a check</strong><button id="demoFilter">Filter test</button><button id="demoIP">Public IP</button><button id="demoMailDomain">Email domain</button><button id="demoHash">EICAR hash</button><button id="demoLink">Disguised link</button><button id="demoImpersonation">Lookalike domain</button><button id="demoEmail">Email mismatch</button><button id="qrExample">QR &amp; text</button><button id="nestedExample">Nested link</button></div>
+<p id="expected" role="status"></p>
+</details>
 <details id="advanced"><summary>Advanced · Import provider reports</summary>
 <p>Optional. Local checks and connected sources work without imports. Match a previously analyzed indicator using normalized JSON collected within 24 hours. Imported results are unsigned.</p>
 <label>Import matching reports<input id="imports" type="file" multiple accept=".json" disabled></label>
@@ -150,18 +152,28 @@
 <p>Use an ISO 8601 UTC time for checked. Supply a normalized report from reputation.py or map vendor fields to this format.</p>
 <code>{"indicator":"192.0.2.14","checked":"UTC timestamp","sources":[{"name":"RDAP","status":"unknown","context":{"country":"US","network":"Example"}}]}</code>
 </details></details>
-<details id="drill"><summary>Test the detection rules</summary><p>Run labeled examples locally or supply up to 200 CSV rows with two columns, label and URL. Use review or ordinary. No public checks.</p><label>Optional validation CSV<input id="validation" type="file" accept=".csv"></label><button id="measure">Run benchmark</button><div id="metrics" role="status"></div></details>
+
 </section>
-<section id="combined"><div class="line"><h2>Combined findings</h2><button id="mode" aria-pressed="false">Guided view</button></div>
-<div id="mailReview" aria-live="polite"></div>
-<div id="assessment" role="status"></div>
-<div id="guide"></div><div id="output">Choose a sample or enter an indicator.</div>
-<div id="relations"></div><div class="line"><h3>Provider checks</h3><button class="primary" id="lookup" disabled>Check public sources</button></div>
-<div id="picks"></div><p id="sharing"></p><div id="live"></div>
-<div id="chronology"></div><div id="handoff"></div><div id="caseActions"><button id="exportCheck" disabled>Export findings</button> <button id="newIncident" disabled>Create incident</button> <button id="attach" disabled>Attach summary</button></div>
-<p id="checkNote" role="status"></p>
-<p>Exports and saved cases include displayed indicators and evidence. Saved records stay in this browser.</p></section></div>
-</div>
+<section id="combined"><div class="line"><h2>Investigation</h2><button id="mode" aria-pressed="false">Guided view</button></div>
+<div id="standby"><h3>Start with one piece of evidence</h3><p>Paste an indicator or drop a file. Review the local findings, then add related items to the same case.</p><button id="mailSample">Try a payroll email</button></div>
+<div id="results" hidden>
+<div id="decisionCard"></div>
+<div id="sections" role="group" aria-label="Investigation sections"></div>
+<div data-pane="Overview"><div id="assessment" role="status"></div><div id="guide"></div><div id="mailReview"></div><div id="overviewFacts"></div></div>
+<div data-pane="Findings"><div id="output"></div></div>
+<div data-pane="Indicators"><div id="inventory"></div></div>
+<div data-pane="Relationships"><div id="graph"></div><div id="relations"></div></div>
+<div data-pane="Timeline"><div id="chronology"></div></div>
+<div data-pane="Intelligence"><h3>Public checks</h3><p>Only selected values go to enabled sources. Providers may log them. No email body, URL path or file is submitted.</p>
+<div id="picks"></div><p id="sharing"></p><button class="primary" id="lookup" disabled>Check public sources</button><div id="live"></div><div id="audit"></div></div>
+<div data-pane="Technical"><div id="technical"></div></div>
+<div data-pane="Response"><div id="responsePlan"></div></div>
+<div data-pane="Report"><div id="handoff"></div><div id="exports"></div></div>
+<div id="caseActions"><button id="newIncident" class="primary" disabled>Create incident</button> <button id="addEvidence">Add to case</button> <button id="exportCheck" disabled>Report preview</button> <button id="attach" disabled>Attach training summary</button></div>
+<p id="checkNote" role="status"></p></div>
+</section></div></div>
+<div class="page" id="validationLab" hidden><h1>Detection benchmarks</h1><section><a href="#investigate">Return to Investigate</a>
+<details id="drill"><summary>Test the detection rules</summary><p>Run labeled examples locally or supply up to 200 CSV rows with two columns, label and URL. Use review or ordinary. No public checks.</p><label>Optional validation CSV<input id="validation" type="file" accept=".csv"></label><button id="measure">Run benchmark</button><div id="metrics" role="status"></div></details><div id="mailBench"></div></section></div>
 <div class="page" id="integrations" hidden>
 <div class="line"><div><small>Settings</small><h1>Integrations</h1></div><a class="textLink" href="#investigate">Back to Investigate →</a></div>
 <section><div class="line"><h2>Provider connections</h2><button id="reloadProviders">Refresh status</button></div>
@@ -182,8 +194,8 @@
 <div id="csvStatus" role="status"></div><label>Filter by address, host, country or protocol<input id="logQuery" type="search"></label>
 <div id="logRows"></div></section></div>
 <div class="page" id="reportsView" hidden>
-<small>Shift handoff / Documentation</small><h1>Reports</h1><section><h2>Saved investigations</h2><label>Search investigations<input type="search" id="historySearch" placeholder="Indicator, case or finding"></label><label><input type="checkbox" id="favorites"> Bookmarks only</label><div id="comparison" role="status"></div><div id="savedCases"></div></section>
-<section><h2>Incident handling record</h2><label>Case<select id="record"></select></label><div id="recordText"></div>
+<small>Shift handoff / Documentation</small><h1>Reports</h1><section><h2>Personal investigations</h2><p>Separate from the training shift. Only selected findings are saved. Expired records are removed when you return.</p><div id="retentionTools"></div><label>Search investigations<input type="search" id="historySearch" placeholder="Indicator, case or finding"></label><label><input type="checkbox" id="favorites"> Bookmarks only</label><div id="comparison" role="status"></div><div id="savedCases"></div></section>
+<section><h2>Training incident record</h2><label>Case<select id="record"></select></label><div id="recordText"></div>
 <label>Log an action<textarea rows="2" maxlength="700" id="actionText" placeholder="Who did what, when, and what remains unverified?"></textarea></label>
 <button id="logAction">Add timestamped entry</button> <button id="download">Export report</button> <button id="toKB">Draft KB from case</button>
 </section>

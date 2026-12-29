@@ -31,11 +31,11 @@ Open Investigate. Drop an .eml into the file picker in Email mode or paste raw h
 
 Image mode loads pinned jsQR and Tesseract.js English reader assets through the private host on demand. The static build without reader routes reports these checks unavailable. OCR can misread text. The transcript stays out of exports. Review extracted values manually, especially private hostnames.
 
-Bulk accepts logs or CSV and starts with no shared values. Select up to five and choose Check public sources. Use Test the detection rules for local labeled trials. These measure warning rules only. Reports stores cases only after Create incident. Search, bookmark and compare records there. Review indicators again starts a new local batch and does not restore the original input. Treat exports as sensitive. Analyst notes, attachment names, display names and indicators may identify individuals.
+Bulk accepts logs or CSV and starts with no shared values. Select up to five values in Indicators and choose Check public sources in Intelligence. Use Test the detection rules for local labeled trials. These measure warning rules only. Reports stores cases only after Create incident. Search, bookmark and compare records there. Review indicators again starts a new local batch and does not restore the original input. Treat exports as sensitive. Analyst notes, attachment names, display names and indicators may identify individuals.
 
 ### Comparing sources
 
-Try Email domain, then Check public sources. A bare address or From and Reply-To
+Try Email domain, select the domain in Intelligence, then choose Check public sources. A bare address or From and Reply-To
 headers enable domain-only checks for disposable addresses, MX, SPF, DMARC,
 MTA-STS and TLS-RPT. Embedded website links only receive host checks. At most
 five public indicators may be selected. DNS policy presence is not verification
@@ -138,3 +138,25 @@ Use JSON for structured findings or Print / PDF for a readable handoff.
 
 Run `node --test tests/mail-review.cjs` for offline message fixtures and
 `python -m unittest test_standalone` for navigation checks.
+
+## Investigation workspace
+
+Start with Overview for the local assessment and coverage gaps. Findings
+explains warnings. Technical shows a transient plain-text preview for mail
+and file metadata where available. Relationships and Timeline connect
+observations. Response tracks manual steps. Report previews the chosen scope.
+The offline domain list includes private suffixes and can age between updates.
+Legacy file digests support comparisons only. Use SHA-256 as the primary identifier.
+
+Cases default to memory and disappear on reload. To retain one, choose
+1, 7 or 30 days before creating it. This stores findings in local browser
+storage, accessible to anyone using the same browser profile. Expired cases
+are removed when the page next runs and periodically while open. Downloaded
+reports and training records are separate. Use Add evidence to group items
+and Save decision to record a disposition. Closing requires a conclusion.
+Practice items have separate matching and comparison rules.
+
+Bulk review processes up to 10,000 rows and 5,000 unique indicators. Review
+the coverage counts before using results. In Benchmarks, the message suite
+uses 64 hand-written phrases with four variants each. It exercises wording
+rules only. It cannot establish detection accuracy on real messages.
