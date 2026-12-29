@@ -1,4 +1,18 @@
 "use strict";
+// Safe to display. Secret values are read only inside the worker.
+const connectors=[
+  ["Cloudflare Families","host","Malware DNS filter"],
+  ["Google Public DNS","host","DNS comparison"],
+  ["RIPEstat","ip","Origin network"],
+  ["RIPEstat · GeoLite","ip","Approximate IP location"],
+  ["ARIN RDAP","ip","Network registration"],
+  ["CIRCL","hash","Known-file database"],
+  ["VirusTotal","ip host hash","Engine verdicts","VT_API_KEY"],
+  ["AbuseIPDB","ip","Abuse reports · 90 days","ABUSEIPDB_API_KEY"],
+  ["URLhaus","ip host hash","Malware distribution history","URLHAUS_AUTH_KEY"],
+  ["ThreatFox","host hash","Threat indicators","THREATFOX_AUTH_KEY"],
+  ["MalwareBazaar","hash","Malware file records","MALWAREBAZAAR_AUTH_KEY"]
+].map(([name,kinds,description,key],index)=>({name,kinds:kinds.split(" "),description,key,id:String(index)}));
 function publicKind(value){
   if(typeof value!=="string"||value.length>253||/[\s/\\?#@]/.test(value))return "";
   if(/^[a-f0-9]{64}$/.test(value))return "hash";

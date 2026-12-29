@@ -94,6 +94,28 @@ main{max-width:1580px;width:92%;padding-top:clamp(14px,2vw,36px)}
 .top{padding-inline:max(4%,calc((100vw - 1580px)/2))}
 #fast{padding:14px 22px}
 #fast label{font-size:17px;letter-spacing:-.02em}
+#connectors,.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:12px}
+#connectors{margin-top:18px}
+.provider{padding:15px;border:1px solid #d9e4ef;background:#f7faff;border-radius:15px;min-width:0}
+.provider label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px}
+.provider input[type=checkbox]{margin:0;width:21px;min-height:21px;accent-color:#075eb7}
+.provider strong{display:block}
+.provider .badge{display:inline-block;margin:9px 0 5px;padding:4px 10px;border-radius:18px;font-size:13px;font-weight:650;color:#384b64;background:#e4eaf1}
+.provider .ready{color:#075e53;background:#d8f5ea}
+.provider .risk{color:#992032;background:#ffe2e6}
+.provider .missing{color:#774003;background:#fff0ce}
+.provider .pending{color:#074980;background:#deedff}
+.provider small{font-size:12px;letter-spacing:0;color:#465874}
+#assessment:not(:empty){background:#eff5fc;border-radius:14px;padding:15px;margin-bottom:16px}
+#assessment p:last-child,.provider p:last-child{margin-bottom:0}
+.manageLink{display:block;margin:14px 0;line-height:1.7;font-size:14px}
+#combined .line{margin-top:18px;border-top:1px solid #dfe6ec;padding-top:14px}
+#caseActions{margin:15px 0 0}
+#savedCases code{background:#f7faff;padding:18px;border-radius:14px}
+#savedCases button{margin-right:10px}
+#live{padding-bottom:12px}
+#combined button.primary:enabled{color:white;background:#075eb7}
+#combined button.primary:disabled{border-color:#ccd7e4}
 .fastRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;margin:10px 0 6px}
 #overview .fastRow button,#fast textarea,#fast p{margin:0}
 #fast textarea{font:16px/1.4 system-ui;min-height:46px;padding:10px 13px;resize:vertical;min-width:0}

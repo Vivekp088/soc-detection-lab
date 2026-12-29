@@ -75,6 +75,7 @@ const engine = process.env.TEST_BROWSER || "chromium";
     }
     assert.match(await p.innerText("#score"),/0 answered/);
     assert.deepEqual(errors,[]);
+    await p.route("**/api/integrations",r=>r.fulfill({json:{enabled:["0","1","2","3","4","5"]}}));
     await p.goto("http://127.0.0.1:8765/operations.html");
     network.length=0;
     await p.locator("#overview").waitFor();
@@ -127,10 +128,10 @@ const engine = process.env.TEST_BROWSER || "chromium";
     assert.deepEqual(network,[]);
     await p.reload();
     assert.match(await p.innerText("#stats"),/4\s*Reviewed/);
-    for(const hash of ["overview","investigate","logs","reportsView","kb"]){
-      if(hash==="logs"){
+    for(const hash of ["overview","investigate","integrations","logs","reportsView","kb"]){
+      if(hash==="logs"||hash==="integrations"){
         await p.click("#labMenu");
-        await p.click('#labLinks a[href="#logs"]');
+        await p.click('#labLinks a[href="#'+hash+'"]');
       }else await p.click('nav a[href="#'+hash+'"]');
       await p.locator("#"+hash).waitFor();
       for(const width of widths){
@@ -150,6 +151,7 @@ const engine = process.env.TEST_BROWSER || "chromium";
     await p.setInputFiles("#csv",{name:"sample.csv",mimeType:"text/csv",buffer:Buffer.from("datetime,host,srcstr,proto,cc\n09:10,sensor,192.0.2.14,TCP,US")});
     await p.click("#logRows button");
     assert.match(await p.innerText("#output"),/192.0.2.14/);
+    await p.click("#advanced > summary");
     await p.setInputFiles("#imports",["VirusTotal","AbuseIPDB"].map((name,i)=>({
       name:name+".json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({
         indicator:"192.0.2.14",checked:new Date().toISOString(),
@@ -179,8 +181,9 @@ const engine = process.env.TEST_BROWSER || "chromium";
     await p.route("**/api/check",async route=>{
       const indicator=route.request().postData();
       sent.push(indicator);
+      const cf=route.request().headers()["x-lab-provider"]==="0";
       await route.fulfill({json:{indicator,checked:new Date().toISOString(),
-        results:[{name:"Cloudflare Families",status:"Filter signal",detail:"Test"}]}});
+        results:[{name:cf?"Cloudflare Families":"Google Public DNS",status:cf?"Zero address":"Resolves",detail:"Test"}]}});
     });
     await p.check("#automatic");
     await p.click('#dock a[href="#overview"]');
@@ -191,12 +194,16 @@ const engine = process.env.TEST_BROWSER || "chromium";
     await p.fill("#paste","https://malware.testcategory.com/secret?private=1");
     await p.evaluate(()=>document.querySelector("#paste").dispatchEvent(new InputEvent("input",{inputType:"insertFromPaste"})));
     await p.getByText(/Hold for review · DNS warning/).waitFor();
-    assert.deepEqual(sent,["malware.testcategory.com"]);
+    assert.deepEqual(sent,["malware.testcategory.com","malware.testcategory.com"]);
+    await p.click("#newIncident");
+    await p.locator("#savedCases summary").first().waitFor();
+    assert.match(await p.innerText("#savedCases"),/Filter signal/);
+    await p.click('#dock a[href="#investigate"]');
     await p.selectOption("#kind","IP address");
     await p.fill("#raw","192.168.1.1");
     await p.click("#run");
     assert(await p.isDisabled("#lookup"));
-    assert.equal(sent.length,1);
+    assert.equal(sent.length,2);
     assert.deepEqual(errors,[]);
     console.log(engine+" desk passed");
   } finally {await browser.close();}

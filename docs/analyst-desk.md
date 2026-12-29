@@ -13,7 +13,15 @@ The standalone static build alone has local analysis and report imports only.
 
 Paste a public indicator into the dashboard. Local extraction runs first. A manual
 request or the tab-scoped opt-in shares only a host with Cloudflare Families and
-Google Public DNS, an IPv4 with RIPEstat and ARIN, or a SHA-256 with CIRCL.
+Google Public DNS, an IPv4 with RIPEstat and ARIN, or a SHA-256 with CIRCL
+by default. Settings → Integrations can turn individual providers off. Optional
+providers need existing server secrets and explicit enablement in this browser.
+VirusTotal uses VT_API_KEY, AbuseIPDB uses ABUSEIPDB_API_KEY, URLhaus uses
+URLHAUS_AUTH_KEY, ThreatFox uses THREATFOX_AUTH_KEY and MalwareBazaar uses
+MALWAREBAZAAR_AUTH_KEY. Verify authorization, licensing and quotas first.
+Only the IDs of available connectors are returned to the browser. Each provider
+gets an independent request. An enabled connector may still report an error.
+The five built-in samples also use enabled sources when auto-check is on.
 Email requires a separate action for up to three displayed domains. The provider
 may log the indicator. Do not use internal data. Neither registration nor DNS
 resolution is a reputation verdict. No URL path analysis or file detonation occurs.
@@ -30,7 +38,7 @@ not synchronized. Reset shift clears case data but keeps articles.
 Investigate accepts indicators and files locally. The three collector integrations
 below use existing credentials. Import matching JSON snapshots from one or more
 providers. The newest collection per indicator and provider wins in Investigate.
-Talos, OTX, GreyNoise, RDAP, ThreatFox, MalwareBazaar and urlscan require conversion
+Talos, OTX, GreyNoise, additional RDAP data and urlscan require conversion
 to the displayed schema by the analyst. No provider result is independently authenticated.
 Log lab accepts a locally extracted Kaggle AWS Honeypot Attack Data CSV. Only a prefix
 is read. It skips unsupported rows and cannot parse multiline quoted fields. Imported

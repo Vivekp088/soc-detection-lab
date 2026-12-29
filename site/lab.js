@@ -79,11 +79,11 @@ const eicar="275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f";
 const snapshots=new Map();
 function coverage(){
   $("coverage").replaceChildren();
-  for(const [i,name] of sources.entries()){
+  for(const name of sources){
     const row=node("div","");
-    row.append(node("strong",name),node("small",i<3?"Collector":"Import only"));
+    row.append(node("strong",name),node("small"," · Imported"));
     const matches=[...snapshots.values()].filter(r=>r.sources.some(s=>s.name===name));
-    if(!matches.length)row.append(node("p","No result imported"));
+    if(!matches.length)continue;
     for(const report of matches){
       const s=report.sources.find(x=>x.name===name);
       row.append(node("p",report.indicator+" · "+s.status),node("code",new Date(report.checked).toISOString()));
@@ -95,7 +95,9 @@ function coverage(){
 function clearResults(){
   clearTimeout(checkTimer);activeRequest?.abort();activeRequest=null;
   $("lookup").disabled=true;
-  $("live").replaceChildren();
+  liveData.clear();settings();$("checkNote").textContent="";
+  $("live").replaceChildren();$("assessment").replaceChildren();
+  $("exportCheck").disabled=$("newIncident").disabled=true;
   $("sharing").textContent=$("expected").textContent="";
   version++;item=null;snapshots.clear();coverage();
   $("imports").disabled=$("attach").disabled=true;
@@ -138,8 +140,7 @@ function summarize(){
     if(r)out.append(node("p",x+" · "+r.sources.map(s=>s.name+" "+s.status).join(" / ")));
   }
   $("imports").disabled=!item.indicators.length;
-  $("attach").disabled=false;
-  coverage();
+  coverage();showChecks();
 }
 async function analyze(sample,auto=false){
   clearResults();
@@ -159,13 +160,12 @@ async function analyze(sample,auto=false){
     if(result.indicators.includes(eicar))result.facts.unshift("EICAR test signature · exact SHA-256 match for the standard antivirus test file. No malware payload was loaded.");
     item=result;summarize();
     const eligible=result.indicators.filter(publicKind);
-    $("sharing").textContent=eligible.length?"Will share only "+eligible.slice(0,3).join(", ")+(eligible.length>3?" · first three only":""):"No eligible public indicator. Kept local.";
-    $("lookup").disabled=!eligible.length;
+
     if(auto&&$("automatic").checked&&k!==3&&eligible.length)lookupPublic();
     else if(auto)revealFindings();
   }catch(e){if(id===version)$("output").textContent=e.name==="Error"?e.message:"Analysis unavailable.";}
 }
-$("run").onclick=()=>analyze();
+$("run").onclick=()=>analyze(null,true);
 $("example").onclick=()=>{
   const k=$("kind").selectedIndex;
   resetInput();
@@ -201,9 +201,9 @@ $("attach").onclick=()=>{
   if([...snapshots.values()].some(r=>Date.now()-Date.parse(r.checked)>86400000)){
     clearResults();$("output").textContent="Snapshot expired. Recheck before attaching.";return;
   }
-  logEntry($("live").innerText+"\n"+$("output").innerText+"\n"+[...snapshots.values()].map(r=>Triage.combine(item,r).facts.join(" · ")).join("\n"));
+  logEntry(recordSummary());
   $("attach").disabled=true;
-  $("importMsg").textContent="Added to #"+cases[selected].id+" under Reports.";
+  $("checkNote").textContent="Added to #"+cases[selected].id+" under Reports.";
 };
 
 function download(name,text){
@@ -387,45 +387,169 @@ function revealFindings(){
     if(item&&location.hash==="#investigate")$("combined").scrollIntoView({block:"start"});
   }));
 }
+let available=new Set(),settingsLoaded=false;
+const choices=read("providers",{}),liveData=new Map();
+function enabled(c){return available.has(c.id)&&(choices[c.name]??!c.key);}
+function targets(){
+  return (item?.indicators||[]).filter(publicKind).slice(0,3).flatMap(value=>
+    connectors.filter(c=>c.kinds.includes(publicKind(value))).map(c=>({c,value,key:value+"|"+c.id})));
+}
+function availability(c){
+  if(!settingsLoaded)return "Status unknown";
+  if(!available.has(c.id))return c.key?"API key required":"Unavailable";
+  return enabled(c)?"Enabled":"Off";
+}
+function settings(){
+  $("connectors").replaceChildren();
+  for(const c of connectors){
+    const card=node("div","","provider");
+    const label=node("label",c.name),box=document.createElement("input");
+    box.type="checkbox";box.checked=enabled(c);box.disabled=!available.has(c.id)||!!activeRequest;
+    box.onchange=()=>{
+      choices[c.name]=box.checked;write("providers",choices);
+      liveData.clear();settings();showChecks();
+    };
+    label.prepend(box);
+    card.append(label,node("span",availability(c),enabled(c)?"badge ready":"badge"),
+      node("p",c.description+" · "+c.kinds.join(" / ")));
+    if(c.key)card.append(node("code",c.key));
+    $("connectors").append(card);
+  }
+  $("integrationStatus").textContent=settingsLoaded?connectors.filter(enabled).length+" enabled · "+connectors.filter(c=>c.key&&!available.has(c.id)).length+" need keys · changes saved in this browser":"Connection status unavailable. Local analysis still works.";
+}
+async function refreshSources(){
+  $("reloadProviders").disabled=true;
+  try{
+    const response=await fetch("/api/integrations",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw Error();
+    const data=await response.json();
+    if(!Array.isArray(data.enabled))throw Error();
+    available=new Set(data.enabled);settingsLoaded=true;
+  }catch{available=new Set();settingsLoaded=false;}
+  $("reloadProviders").disabled=false;
+  settings();showChecks();
+}
+let ready=refreshSources();
+$("reloadProviders").onclick=()=>{if(!activeRequest)ready=refreshSources();};
+function showChecks(){
+  const all=targets(),active=all.filter(t=>enabled(t.c));
+  $("live").replaceChildren();
+  const values=[...new Set(all.map(t=>t.value))];
+  $("sharing").textContent=!item?"Applicable sources appear after local analysis.":!values.length?"No public indicator eligible. Kept local.":!active.length?"No sources enabled for this indicator. Review Integrations.":"Shares only "+values.join(", ")+(item.indicators.filter(publicKind).length>3?" · first three only":"")+" with the enabled sources below.";
+  $("lookup").disabled=!!activeRequest||!active.length;
+  $("lookup").textContent=activeRequest?"Checking…":liveData.size?"Recheck sources":"Check public sources";
+  for(const id of ["exportCheck","newIncident","attach"])$(id).disabled=!item||!!activeRequest;
+  const rows=active.map(t=>liveData.get(t.key)).filter(Boolean);
+  const waiting=rows.filter(r=>r.status==="Checking").length;
+  const unavailable=["Unavailable","Access denied","Rate limited","API key required"];
+  const blocked=rows.filter(r=>unavailable.includes(r.status)).length;
+  const risk=["Flagged","Filter signal","Zero address"];
+  const imported=[...snapshots.values()].flatMap(r=>r.sources);
+  const positive=rows.some(r=>risk.includes(r.status))||imported.some(s=>s.status==="flagged");
+  const dnsWarning=rows.some(r=>["Filter signal","Zero address"].includes(r.status));
+  const assessment=$("assessment");
+  assessment.replaceChildren();
+  if(!item)return;
+  let title=positive?(dnsWarning?"Hold for review · DNS warning":"Hold for review · provider flag"):
+    item.flags.length?"Review local warnings":waiting?"Checking public sources":blocked?"Incomplete coverage":rows.length?"No affirmative threat signal · safety unverified":"Local analysis only";
+  if(item.indicators.includes(eicar))title="EICAR · antivirus test signature";
+  assessment.append(node("h3",title,positive||item.flags.length?"warning":""));
+  const note=rows.length?(rows.length-waiting-blocked)+" results · "+waiting+" pending · "+blocked+" unavailable":
+    active.length+" eligible checks · "+(active.length?"select Check public sources":"no external checks run");
+  assessment.append(node("p",note));
+  if(imported.length)assessment.append(node("p",imported.length+" imported results · verify timestamps in Advanced."));
+  if(positive||item.flags.length)assessment.append(node("p","Avoid opening the item. Confirm the source independently and preserve evidence."));
+  if(rows.length)assessment.append(node("p","DNS and registration are context only. URL paths are excluded. Network location cannot identify a person."));
+  const cards=node("div","","checks");
+  for(const t of active){
+    const r=liveData.get(t.key);
+    const card=node("div","","provider");
+    const status=r?.status||"Ready";
+    card.append(node("strong",t.c.name),node("span",status,"badge "+(risk.includes(status)?"risk":unavailable.includes(status)?"missing":status==="Checking"?"pending":"ready")));
+    if(values.length>1)card.append(node("code",t.value));
+    card.append(node("p",r?.detail||t.c.description));
+    if(r?.checked)card.append(node("small",r.checked));
+    cards.append(card);
+  }
+  $("live").append(cards);
+  const skipped=all.filter(t=>!enabled(t.c));
+  if(skipped.length){
+    const link=node("a",[...new Set(skipped.map(t=>t.c.name+" · "+availability(t.c)))].join(" / ")+" →","manageLink");
+    link.href="#integrations";$("live").append(link);
+  }
+}
 async function lookupPublic(){
-  if(!item||$("lookup").disabled)return;
-  const values=item.indicators.filter(publicKind).slice(0,3);
-  if(!values.length)return;
-  const id=version,controller=new AbortController();
+  if(!item||activeRequest)return;
+  const id=version;
+  await ready;
+  if(id!==version||activeRequest)return;
+  const jobs=targets().filter(t=>enabled(t.c));
+  if(!jobs.length)return;
+  const controller=new AbortController();
   activeRequest=controller;
-  $("lookup").disabled=true;$("attach").disabled=true;
-  $("live").replaceChildren(node("p","Checking public sources…"));
-  revealFindings();
-  const timeout=setTimeout(()=>controller.abort(),15000);
-  const replies=await Promise.all(values.map(async value=>{
+  liveData.clear();
+  for(const t of jobs)liveData.set(t.key,{status:"Checking"});
+  settings();showChecks();revealFindings();
+  const timeout=setTimeout(()=>controller.abort(),18000);
+  await Promise.all(jobs.map(async t=>{
+    let row;
     try{
-      const r=await fetch("/api/check",{method:"POST",body:value,redirect:"error",cache:"no-store",
-        signal:controller.signal,headers:{"X-Lab-Check":"1","Content-Type":"text/plain"}});
+      const r=await fetch("/api/check",{method:"POST",body:t.value,redirect:"error",cache:"no-store",
+        signal:controller.signal,headers:{"X-Lab-Check":"1","X-Lab-Provider":t.c.id,"Content-Type":"text/plain"}});
       if(!r.ok)throw Error();
       const data=await r.json();
-      if(data.indicator!==value||!Array.isArray(data.results))throw Error();
-      return data;
-    }catch{return {indicator:value,results:[]};}
+      const source=data.results.find(s=>s.name===t.c.name);
+      if(data.indicator!==t.value||!source||!Number.isFinite(Date.parse(data.checked)))throw Error();
+      row={...source,checked:new Date(data.checked).toISOString()};
+    }catch{row={status:"Unavailable",detail:"No usable response. Retry later."};}
+    if(id!==version)return;
+    liveData.set(t.key,row);
+    const cf=liveData.get(t.value+"|0"),google=liveData.get(t.value+"|1");
+    if(cf?.status==="Zero address"&&google?.status==="Resolves"){
+      cf.status="Filter signal";cf.detail="Cloudflare returned a zero address while the comparison resolver returned a record.";
+    }
+    showChecks();
   }));
   clearTimeout(timeout);
   if(id!==version)return;
-  activeRequest=null;
-  $("live").replaceChildren();
-  for(const reply of replies){
-    $("live").append(node("strong",reply.indicator),node("p",reply.checked?"Checked "+reply.checked:"Public lookup unavailable. Local checks only."));
-    for(const row of reply.results){
-      const line=node("div","","sourceRow");
-      line.append(node("b",row.name+" · "+row.status),node("p",row.detail));
-      $("live").append(line);
-    }
-  }
-  if(replies.some(r=>r.results.some(x=>["Filter signal","Zero address"].includes(x.status))))
-    $("live").prepend(node("h3","Hold for review · DNS warning","warning"));
-  else if(replies.some(r=>!r.results.length||r.results.some(x=>x.status==="Unavailable")))
-    $("live").prepend(node("h3","Incomplete coverage · review missing sources","warning"));
-  $("live").append(node("p","A lookup cannot verify safety. URL paths are excluded. IP location does not identify a person."));
-  $("lookup").disabled=$("attach").disabled=false;
+  activeRequest=null;settings();showChecks();
 }
+function recordSummary(){
+  return [$("assessment").innerText,$("output").innerText,$("live").innerText,
+    ...[...snapshots.values()].map(r=>Triage.combine(item,r).facts.join(" · "))].join("\n");
+}
+function checkedSummary(){
+  if(!item||activeRequest)return "";
+  try{return recordSummary();}
+  catch{$("checkNote").textContent="An import has expired. Analyze again before saving.";return "";}
+}
+$("exportCheck").onclick=()=>{
+  const result=checkedSummary();
+  if(result)download("investigation.txt",new Date().toISOString()+"\n"+result);
+};
+const saved=read("incidents",[]);
+function drawSaved(){
+  $("savedCases").replaceChildren();
+  if(!saved.length)$("savedCases").append(node("p","Create an incident from Investigate to save the displayed findings here."));
+  for(const record of saved){
+    const card=node("details","");
+    card.append(node("summary",record.id+" · "+record.type+" · "+record.status),node("code",record.date+"\n"+record.summary));
+    const update=action(record.status==="Open"?"Mark reviewed":"Reopen",()=>{
+      record.status=record.status==="Open"?"Reviewed":"Open";write("incidents",saved);drawSaved();
+    });
+    card.append(update,action("Export text",()=>download(record.id+".txt",[record.id,record.status,record.date,record.summary].join("\n"))));
+    $("savedCases").append(card);
+  }
+}
+$("newIncident").onclick=()=>{
+  const result=checkedSummary();
+  if(!result)return;
+  const record={id:"INC-"+Date.now(),date:new Date().toISOString(),status:"Open",type:$("kind").value,summary:result};
+  if(!write("incidents",[record,...saved]))return;
+  saved.unshift(record);drawSaved();location.hash="reportsView";
+  $("savedCases").firstElementChild.open=true;
+};
+drawSaved();
 $("lookup").onclick=lookupPublic;
 $("automatic").onchange=()=>{
   $("fastMode").textContent=$("automatic").checked?"Public checks enabled for hosts, IPv4 and file hashes. Email stays local.":"Local checks only. Enable public checks in Investigate.";
@@ -462,10 +586,10 @@ $("quickFile").onchange=()=>{
   location.hash="investigate";analyze(file,true);
 };
 for(const [key,value,hint] of [
-  ["demoFilter","malware.testcategory.com","Cloudflare’s test hostname. Check public sources and look for a zero address or filter signal."],
+  ["demoFilter","malware.testcategory.com","Cloudflare’s test hostname. Expect a filter signal when both providers respond."],
   ["demoIP","8.8.8.8","Google Public DNS. Look for network registration and approximate country when available."],
   ["demoHash",eicar,"Expect an exact EICAR test signature match locally. No download required."],
   ["demoLink","https://northline.example@benefits-check.example/pay","The actual host is benefits-check.example. Look for the embedded credentials warning."],
   ["demoEmail","From: HR <hr@northline.example>\nReply-To: forms@outside.example\nAuthentication-Results: gateway; dmarc=fail\n\nPlease reply today.","Look for a different reply domain and a reported DMARC failure."]
-])$(key).onclick=()=>{acceptText(value,false);$("expected").textContent=hint;};
+])$(key).onclick=()=>{acceptText(value,true);$("expected").textContent=hint;};
 bookList();edit(0);coverage();route();
