@@ -58,6 +58,7 @@ jobs:
           trap 'kill $!' EXIT
           LOCAL_CHROME=$(which google-chrome) node tests/accessibility.cjs
           LOCAL_CHROME=$(which google-chrome) node tests/site-smoke.cjs
+          LOCAL_CHROME=$(which google-chrome) node tests/desk.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: verified-browser-screenshots
@@ -84,6 +85,7 @@ jobs:
           trap 'kill $!' EXIT
           TEST_BROWSER=${{ matrix.browser }} node tests/accessibility.cjs
           TEST_BROWSER=${{ matrix.browser }} node tests/site-smoke.cjs
+          TEST_BROWSER=${{ matrix.browser }} node tests/desk.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: verified-browser-${{ matrix.browser }}

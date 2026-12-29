@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<title>Analyst desk · SOC Detection &amp; Response Lab</title>
+<link rel="stylesheet" href="desk.css">
+<script defer src="engine.js"></script><script defer src="triage.js"></script><script defer src="desk.js"></script>
+</head>
+<body>
+<header><div><strong><svg width="30" height="32" viewBox="0 0 32 34" aria-hidden="true"><path d="M16 2 30 7v9Q29 26 16 32 3 26 2 16V7Z M6 17h6l3-7 3 12 3-6h5" fill="none" stroke="currentColor" stroke-width="2"/></svg>SOC Detection &amp; Response Lab</strong>
+<nav><a href="index.html">Lessons</a><a href="shift.html">Incident room</a><a href="workspace.html">Event explorer</a><a href="guide.html">Guide</a></nav></div></header>
+<main>
+<div class="bar"><div><small>SECURITY OPERATIONS / 01</small><h1>Analyst desk</h1></div><span id="mode">Synthetic events · local only</span></div>
+<div class="layout">
+<section class="panel"><div class="bar"><h2>Detection queue</h2><button id="reset">Reset demo</button></div>
+<div id="metrics"></div>
+<label for="logs">Replace events with lab JSONL · 2 MiB max</label><input type="file" id="logs" accept=".jsonl,.ndjson">
+<p role="status" id="logStatus"></p>
+<div id="queue"></div><div id="details"></div>
+<details><summary>Collection gaps</summary><div id="gaps"></div></details>
+<p>Review the source context before assigning intent. <a href="datasets.html">Practice datasets</a></p>
+</section>
+<section class="panel" id="investigate"><small>02 / EVIDENCE</small><h2>Inspect an indicator</h2>
+<p>This page never visits a submitted link or sends evidence to a provider. Use practice data on shared devices.</p>
+<div id="tabs" role="group" aria-label="Evidence type"><button data-kind="link" aria-pressed="true">Link / website</button><button data-kind="email" aria-pressed="false">Email</button><button data-kind="file" aria-pressed="false">File / hash</button></div>
+<label id="prompt" for="input">Website address or URL</label>
+<textarea id="input" rows="3" maxlength="500000" autocomplete="off" spellcheck="false"></textarea>
+<div id="upload" hidden><label for="file">Or choose a local file · 25 MiB max</label><input id="file" type="file"></div>
+<div class="actions"><button class="primary" id="inspect">Analyze locally</button><button id="example">Use example</button><button id="clear">Clear</button></div>
+<p id="status" role="status"></p>
+<div id="results"></div>
+<details><summary>Compare reputation reports</summary>
+<p>Run <code>python reputation.py</code> privately from the repository. Only share an authorized public host, IPv4 or SHA-256. Import one matching JSON report per indicator. Reports are unverified snapshots, not live scans.</p>
+<label for="report">Provider report · 32 KiB max</label><input type="file" id="report" accept=".json" disabled></details>
+</section>
+</div>
+<section class="panel handoff"><div><small>03 / HANDOFF</small><h2>Investigation record</h2><p id="summary"></p>
+<p>Downloads include the selected alert IDs, indicators, findings and your notes. Review for sensitive data first. Leaving this page clears the workspace.</p></div>
+<div><label for="decision">Disposition</label><select id="decision"><option>Needs review</option><option>Escalate</option><option>Monitor</option><option>Close with explanation</option></select>
+<label for="notes">Reason and next action</label><textarea id="notes" rows="3" maxlength="4000" autocomplete="off"></textarea>
+<button id="export" class="primary">Download case JSON</button><p id="notice" role="status"></p></div></section>
+<footer>Vivek Patel · Defensive security lab · <a href="case.html">Guided investigation</a></footer>
+</main></body></html>

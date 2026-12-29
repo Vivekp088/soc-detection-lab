@@ -1,0 +1,57 @@
+const assert = require("node:assert/strict");
+const T = require("../site/triage.js");
+const pw = require("playwright");
+const engine = process.env.TEST_BROWSER || "chromium";
+
+(async () => {
+  assert.throws(()=>T.link("javascript:alert(1)"));
+  assert.throws(()=>T.link("file:///tmp/x"));
+  assert.deepEqual(T.link("https://good.example@other.example/?secret=5").indicators,["other.example"]);
+  const mail = T.email("From: a@example.org\nReply-To: b@example.net\nAuthentication-Results: server;\n dkim=fail\n\nhttps://example.net");
+  assert.equal(mail.flags.length,2);
+  const report = {checked:new Date().toISOString(),indicator:"example.org",sources:[
+    {name:"VirusTotal",status:"no flags"},{name:"URLhaus",status:"flagged"}]};
+  assert.equal(T.combine(mail,report).flags.length,1);
+  assert.throws(()=>T.combine(mail,{...report,checked:"2000-01-01"}));
+  assert.throws(()=>T.combine(mail,{...report,indicator:"other.example"}));
+  await assert.rejects(T.file({size:27000000},""));
+  const browser = await pw[engine].launch({executablePath:process.env.LOCAL_CHROME||undefined});
+  try {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(7000);
+    const errors = [], network = [];
+    p.on("pageerror",e=>errors.push(e.message));
+    await p.goto("http://127.0.0.1:8765/desk.html");
+    p.on("request",r=>{if (!r.url().startsWith("blob:")) network.push(r.url());});
+    await p.locator("#queue button").first().click();
+    assert.match(await p.innerText("#details"),/W01/);
+    await p.fill("#input","https://good.example@other.example/private?secret=5");
+    await p.click("#inspect");
+    assert.match(await p.innerText("#results"),/Embedded credentials/);
+    await p.click('[data-kind="email"]');
+    await p.click("#example");
+    await p.click("#inspect");
+    assert.match(await p.innerText("#results"),/DMARC failure/);
+    await p.locator("details summary").last().click();
+    await p.setInputFiles("#report",{name:"test.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(report))});
+    await p.getByText("URLhaus flagged this indicator.").waitFor();
+    await p.fill("#notes","Verify sender");
+    const [download] = await Promise.all([p.waitForEvent("download"),p.click("#export")]);
+    const output = require("node:fs").readFileSync(await download.path(),"utf8");
+    assert.equal(JSON.parse(output).analysis.kind,"email");
+    assert.doesNotMatch(output,/help@|Authentication-Results|Reply-To: other/);
+    await p.click('[data-kind="file"]');
+    await p.setInputFiles("#file",{name:"sample.txt",mimeType:"text/plain",buffer:Buffer.from("abc")});
+    await p.click("#inspect");
+    await p.getByText("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad").waitFor();
+    for(const width of [320,390,900,1400]){
+      await p.setViewportSize({width,height:780});
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),String(width));
+    }
+    await p.click("#clear");
+    assert.equal(await p.innerText("#results"),"");
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(network,[]);
+    console.log(engine+" desk passed");
+  } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

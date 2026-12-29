@@ -23,3 +23,6 @@ accessibility-*.json
 .coverage
 htmlcov/
 node_modules/
+
+/soc-public/
+/report.json

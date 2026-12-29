@@ -1,0 +1,94 @@
+"use strict";
+// Pure evidence extraction. No network, navigation or HTML rendering.
+const Triage = (() => {
+  const sha = /^[a-f0-9]{64}$/i;
+  function link(raw) {
+    const value = raw.trim();
+    if (!value || value.length > 4096 || /[\s\\]/.test(value))
+      throw Error("Enter one website or HTTP(S) URL without spaces.");
+    let u;
+    try { u = new URL(value.includes("://") ? value : "https://" + value); }
+    catch { throw Error("Invalid website or link."); }
+    if (!["http:", "https:"].includes(u.protocol) || !u.hostname.includes(".") ||
+        !/^[a-z0-9.-]+$/.test(u.hostname)) throw Error("Use a domain or IPv4 address with HTTP(S).");
+    const host = u.hostname.replace(/\.$/, "");
+    const flags = [];
+    if (u.username || u.password) flags.push("Embedded credentials obscure the destination.");
+    if (u.protocol === "http:") flags.push("Unencrypted HTTP.");
+    if (host.split(".").some(x => x.startsWith("xn--"))) flags.push("Internationalized name. Verify spelling.");
+    if (/^[0-9.]+$/.test(host)) flags.push("Numeric destination. Verify ownership.");
+    if (u.port) flags.push("Non-default port.");
+    return {indicators:[host], flags, facts:["Destination: " + host,
+      "Scheme: " + u.protocol.slice(0,-1), "Path, query and fragment omitted. No site visited."]};
+  }
+  function email(raw) {
+    if (!raw.trim() || raw.length > 500000) throw Error("Paste up to 500,000 characters of plain email or raw headers.");
+    const head = raw.split(/\r?\n\r?\n/)[0].replace(/\r?\n[ \t]+/g," ");
+    const domains = new Set(), flags = [], facts = [];
+    function address(field) {
+      const rows = head.split(/\r?\n/).filter(line => line.toLowerCase().startsWith(field + ":"));
+      if (rows.length > 1) flags.push("Multiple " + field + " fields.");
+      const line = rows[0] || "";
+      const match = (line.match(/<([^>]*)>/)?.[1] || line).match(/@([a-z0-9.-]+\.[a-z]{2,63})\b/i);
+      if (!match) return "";
+      const domain = match[1].toLowerCase();
+      domains.add(domain);
+      facts.push(field + " domain: " + domain);
+      return domain;
+    }
+    const from = address("from"), reply = address("reply-to");
+    if (!from) flags.push("Sender domain unavailable.");
+    if (reply && from && reply !== from) flags.push("Reply-To differs from From.");
+    const auth = head.split(/\r?\n/).filter(line => /^Authentication-Results:/i.test(line)).join(" ");
+    for (const name of ["spf","dkim","dmarc"]) {
+      const results = [...auth.matchAll(new RegExp("\\b" + name + "=(\\w+)", "gi"))].map(m=>m[1].toLowerCase());
+      facts.push(name.toUpperCase() + " (reported): " + (results.join(", ").slice(0,80) || "unknown"));
+      if (results.some(x=>["fail","softfail","permerror"].includes(x))) flags.push(name.toUpperCase()+" failure reported.");
+    }
+    const urls = raw.match(/https?:\/\/[^\s<>"']+/gi) || [];
+    for (const item of urls.slice(0,20)) {
+      try {
+        const result = link(item);
+        domains.add(result.indicators[0]);
+        flags.push(...result.flags);
+      } catch { flags.push("Unparsed link."); }
+    }
+    if (urls.length > 20) flags.push("Only the first 20 links inspected.");
+    facts.push("Literal links: " + urls.length, "Headers are unverified. Encoded MIME parts and attachments are not inspected.");
+    return {flags:[...new Set(flags)], facts, indicators:[...domains]};
+  }
+  async function file(blob, digest) {
+    if (!blob && !sha.test(digest.trim())) throw Error("Select a file or enter a SHA-256 digest.");
+    if (blob && digest.trim()) throw Error("Choose one file or one digest.");
+    if (blob && blob.size > 25*1024*1024) throw Error("File exceeds 25 MiB. Use a SHA-256 digest instead.");
+    const flags = [], facts = ["Hash identification only. No execution or malware scan."];
+    let hash = digest.trim().toLowerCase();
+    if (blob) {
+      const bytes = await blob.arrayBuffer();
+      hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b=>b.toString(16).padStart(2,"0")).join("");
+      facts.push(blob.size + " bytes");
+      const sig = new Uint8Array(bytes,0,Math.min(4,bytes.byteLength));
+      if (sig[0]===77 && sig[1]===90) flags.push("MZ header. Verify expected file type.");
+      if (/\.(pdf|docx?|jpe?g|png|txt)\.(exe|js|scr|cmd|bat)$/i.test(blob.name)) flags.push("Double extension ending in executable type.");
+    }
+    return {flags, facts, indicators:[hash]};
+  }
+  function combine(item, report, now=Date.now()) {
+    if (!item.indicators.includes(report.indicator) || !Array.isArray(report.sources) ||
+        report.sources.length<1 || report.sources.length>3) throw Error("Report does not match this evidence.");
+    const names = new Set();
+    const age = now - Date.parse(report.checked);
+    if (!Number.isFinite(age) || age<0 || age>86400000) throw Error("Use a report collected within the past 24 hours.");
+    const facts = [], flags = [];
+    for (const row of report.sources) {
+      if (!["VirusTotal","URLhaus","AbuseIPDB"].includes(row.name) || names.has(row.name) ||
+          !["flagged","no flags","unknown","unavailable"].includes(row.status)) throw Error("Invalid source report.");
+      names.add(row.name);
+      facts.push(row.name + ": " + row.status);
+      if (row.status==="flagged") flags.push(row.name+" flagged this indicator.");
+    }
+    return {flags, facts:["Imported • "+report.indicator+" • "+new Date(report.checked).toISOString(),...facts]};
+  }
+  return {link,email,file,combine};
+})();
+if(typeof module!=="undefined") module.exports=Triage;
