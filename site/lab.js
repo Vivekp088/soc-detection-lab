@@ -615,11 +615,11 @@ $("exportCheck").onclick=()=>{
 };
 const saved=read("incidents",[]).filter(r=>!r.expires||r.expires>Date.now());
 function drawSaved(){
-  $("personalQueue").textContent="Personal investigations · "+saved.length;
+  $("personalQueue").textContent="Personal investigations · "+saved.filter(r=>!r.practice).length;
   $("savedCases").replaceChildren();
   if(!saved.length)$("savedCases").append(node("p","Create an incident from Investigate to save the displayed findings here."));
   for(const record of saved){
-    if($("favorites").checked&&!record.star||!(record.id+" "+record.summary).toLowerCase().includes($("historySearch").value.toLowerCase()))continue;
+    if($("favorites").checked&&!record.star||!([record.id,record.title,record.status,record.disposition,record.summary].join(" ")).toLowerCase().includes($("historySearch").value.toLowerCase()))continue;
     const card=node("details","");
     card.append(node("summary",record.id));
     Workbench.caseTools(card,record);historyTools(card,record);$("savedCases").append(card);

@@ -43,7 +43,7 @@ window.Workbench=(()=>{
     $("privacyLine").textContent="0 files sent   ·   "+new Set(events.map(e=>e.indicator)).size+" indicators submitted   ·   "+new Set(events.map(e=>e.provider)).size+" providers requested   ·   "+saved.filter(x=>!x.temporary).length+" saved cases";
   }
   function clear(){
-    caseList.replaceChildren();title.value="";
+    caseList.replaceChildren();title.value="";mask.checked=true;audience.selectedIndex=0;retention.selectedIndex=0;
     for(const id of ["technical","decisionCard","responsePlan","inventory","graph","overviewFacts","exports","audit","stage"])$(id).replaceChildren();
     $("standby").hidden=false;$("results").hidden=true;
     $("combined").classList.remove("guided");$("mode").textContent="Guided view";$("mode").setAttribute("aria-pressed","false");

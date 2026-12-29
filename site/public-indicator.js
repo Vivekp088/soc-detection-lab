@@ -41,7 +41,7 @@ function publicKind(value){
   }
   const labels=value.split("."),tld=labels.at(-1);
   if(labels.length<2||!/^[a-z]{2,63}$/.test(tld)||
-    ["test","example","invalid","local","localhost","internal","intranet","home","lan","corp","arpa","onion","private","alt"].includes(tld)||
+    ["txt","pdf","eml","csv","json","doc","docx","xls","xlsx","ppt","pptx","exe","jpg","jpeg","png","gif","webp","log","zip","rar","html","test","example","invalid","local","localhost","internal","intranet","home","lan","corp","arpa","onion","private","alt"].includes(tld)||
     !labels.every(x=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(x)))return "";
   return "host";
 }

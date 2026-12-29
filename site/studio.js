@@ -76,7 +76,9 @@ function structuredReport(){
 }
 function csvReport(){
   const r=structuredReport(),rows=[["indicator","source","status","checked","detail"]];
-  for(const x of r.indicators)rows.push([x,"Local","Extracted",r.time,""]);
+  const counts=new Map((r.records||[]).map(record=>[record.value,record]));
+  for(const x of r.indicators)rows.push([x,"Local","Extracted",r.time,counts.has(x)?JSON.stringify(counts.get(x)):""]);
+  if(r.bulk)rows.push(["","Local","Coverage",r.time,JSON.stringify(r.bulk)]);
   for(const s of r.checks)rows.push([s.indicator,s.name||"Provider",s.status,s.checked,s.detail]);
   for(const record of r.imports)for(const s of record.sources)rows.push([record.indicator,s.name+" (import)",s.status,record.checked,JSON.stringify(s.context||{})]);
   for(const flag of r.flags)rows.push(["","Local","Warning",r.time,flag]);
