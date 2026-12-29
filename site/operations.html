@@ -4,44 +4,61 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'; connect-src 'none'">
-<title>Incident queue · SOC Detection &amp; Response Lab</title>
+<title>Dashboard · SOC Detection &amp; Response Lab</title>
 <link rel="stylesheet" href="operations.css">
 <script defer src="triage.js"></script><script defer src="operations.js"></script><script defer src="lab.js"></script>
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="launcher.css">
+<script defer src="launcher.js"></script>
 </head>
 <body>
-<header>
-<strong><svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true"><path d="M16 2 30 7v9Q29 26 16 32 3 26 2 16V7Z M6 17h6l3-7 3 12 3-6h5" fill="none" stroke="currentColor" stroke-width="2"/></svg>SOC Detection &amp; Response Lab</strong>
-<span>Northline Studio &nbsp; / &nbsp; 32 employees</span><b>Training simulation</b>
+<header class="top">
+<a class="brand" href="#overview"><svg width="31" height="34" viewBox="0 0 32 34" aria-hidden="true"><path d="M16 2 30 7v9Q29 26 16 32 3 26 2 16V7Z M6 17h6l3-7 3 12 3-6h5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>SOC <span>Detection &amp; Response </span>Lab</span></a>
+<nav aria-label="Main" id="dock">
+<a href="#overview" data-icon="home">Dashboard</a>
+<a href="#queue" data-icon="case">Incidents</a>
+<a href="#investigate" data-icon="search">Investigate</a>
+<a href="#reportsView" data-icon="report">Reports</a>
+<a href="#kb" data-icon="book">KB</a>
+</nav>
+<button id="labMenu" data-icon="grid" aria-haspopup="dialog">All tools</button>
 </header>
-<nav aria-label="Lab tools">
-<small>Operations</small>
-<a href="#overview">Overview</a>
-<a aria-current="page" href="#queue">Incidents</a>
+<dialog id="launcher" aria-labelledby="launchTitle">
+<div class="launchHead"><h2 id="launchTitle">All tools</h2><button id="labClose" aria-label="Close menu">✕</button></div>
+<input type="search" id="labSearch" placeholder="Find a tool or task" aria-label="Find a tool or task">
+<div id="labLinks">
+<div><strong>Operations</strong>
+<a href="#overview">Dashboard</a>
+<a href="#queue">Incident queue</a>
 <a href="#investigate">Investigate</a>
-<a href="#logs">Log lab</a>
-<a href="#reportsView">Reports</a>
-<a href="#kb">Knowledge base</a>
-<small>Engineering</small>
+<a href="#logs">Log lab · CSV</a>
+<a href="#reportsView">Reports &amp; handoff</a>
+<a href="#kb">Knowledge base</a></div>
+<div><strong>Engineering</strong>
 <a href="desk.html">Detection desk</a>
 <a href="workspace.html">Event explorer</a>
 <a href="shift.html">Rule tuning</a>
-<small>Practice</small>
+<a href="datasets.html">Datasets</a>
+<a href="guide.html">Field guide</a></div>
+<div><strong>Practice</strong>
 <a href="awareness.html">Security awareness</a>
 <a href="case.html">Case walkthrough</a>
-<a href="datasets.html">Datasets</a>
 <a href="index.html">Lessons</a>
-<a href="guide.html">Field guide</a>
-</nav>
+<a href="#replayPanel">Shift replay</a>
+<a href="#devices">Assets &amp; identities</a></div>
+</div>
+<p id="emptyLaunch" hidden>No matches. Try “logs” or “reports”.</p>
+</dialog>
 <main>
 <div id="notice" role="status"></div>
-<div id="queue" class="page">
+<div id="queue" class="page" hidden>
 <div class="line"><div><small>Tuesday &nbsp; / &nbsp; Morning shift</small>
 <h1>Incident queue</h1></div><button id="save">Export shift ↓</button></div>
 <div class="stats" id="stats" aria-live="polite"></div>
 <div class="layout">
 <section id="inbox" aria-label="Reports">
 <label>Find reports<input type="search" id="find" placeholder="Person, device, domain or ID"></label>
-<div class="line"><select id="filter" aria-label="Queue filter"><option>All reports</option><option>Open</option><option>High priority</option><option>Mine</option></select><span id="count"></span></div>
+<div class="line"><select id="filter" aria-label="Queue filter"><option>All reports</option><option>Open</option><option>High priority</option><option>Mine</option><option>Unassigned</option><option>Reviewed</option></select><span id="count"></span></div>
 <div id="reports"></div>
 </section>
 <section id="case" aria-label="Selected incident">
@@ -78,12 +95,29 @@
 </section>
 </div>
 </div>
-<div class="page" id="overview" hidden>
-<small>Northline Studio / Shift briefing</small><h1>Overview</h1>
-<div id="totals" class="stats"></div>
-<div class="split"><section><h2>Next to triage</h2><div id="priority"></div></section>
-<section><h2>Assets &amp; identities</h2><p>Open a device to see its related reports.</p><div id="assets"></div></section></div>
-<section><h2>Morning replay</h2><p>Move through the shift to reconstruct the sequence. The queue retains the complete case files.</p><label>Events revealed<input id="clock" type="range" min="1" value="1"></label><div class="line"><button id="play">Play timeline</button><span id="when"></span></div><ol id="replay"></ol></section>
+<div class="page" id="overview">
+<div class="line intro"><div><small>Northline Studio &nbsp; / &nbsp; Tuesday morning</small><h1>Security overview</h1></div><span class="sim">Training shift · 32 employees</span></div>
+<div class="hero">
+<div><span class="eyebrow">Shift briefing</span><h2 id="briefing"></h2><p id="summaryLine"></p>
+<button id="resume">Continue shift</button> <a href="#replayPanel">Replay shift →</a></div>
+<div class="activity"><div class="line"><strong>Event activity</strong><span id="eventCount"></span></div>
+<div id="plot" role="group" aria-label="Activity by five-minute interval"></div>
+<div class="line scale"><span>08:40</span><span>09:00</span><span>09:20</span></div>
+<div id="interval" aria-live="polite"></div></div>
+</div>
+<div id="totals"></div>
+<div class="line"><h2>Quick actions</h2><a class="textLink" href="#investigate">Open Investigate →</a></div>
+<div id="quick">
+<button data-icon="globe" data-kind="0">Check IP</button>
+<button data-icon="search" data-kind="2">Inspect link</button>
+<button data-icon="mail" data-kind="3">Review email</button>
+<button data-icon="report" data-kind="4">Check file</button>
+<button data-icon="image" data-kind="5">Inspect image</button>
+<a data-icon="bars" href="#logs">Explore logs</a>
+</div>
+<div class="split"><section id="devices"><h2>Assets &amp; identities</h2><p>Select a device to filter its reports.</p><div id="assets"></div></section>
+<section><div class="line"><h2>Next to triage</h2><a class="textLink" href="#queue">View all →</a></div><div id="priority"></div></section></div>
+<section id="replayPanel"><h2>Morning replay</h2><p>Move through the shift to reconstruct the sequence. The queue retains the complete case files.</p><label>Events revealed<input id="clock" type="range" min="1" value="1"></label><div class="line"><button id="play">Play timeline</button><span id="when"></span></div><ol id="replay"></ol></section>
 </div>
 <div class="page" id="investigate" hidden>
 <small>Evidence desk / Local analysis</small><h1>Investigate</h1>

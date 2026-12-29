@@ -13,6 +13,12 @@ class StandaloneTests(unittest.TestCase):
             self.assertEqual((root / "index.html").read_bytes(), (root / "operations.html").read_bytes())
             self.assertIn('href="lessons.html"', (root / "index.html").read_text(encoding="utf-8"))
             self.assertIn('href="operations.html"', (root / "lessons.html").read_text(encoding="utf-8"))
+            for page in root.glob("*.html"):
+                html = page.read_text(encoding="utf-8")
+                self.assertEqual(html.count('id="labMenu"'), 1)
+                self.assertEqual(html.count('id="launcher"'), 1)
+                self.assertIn('href="lessons.html"', html)
+                self.assertIn('src="launcher.js"', html)
             datasets = (root / "datasets.html").read_text(encoding="utf-8")
             for sample in ("starter", "practice", "large"):
                 self.assertIn('href="workspace.html?sample=' + sample + '"', datasets)

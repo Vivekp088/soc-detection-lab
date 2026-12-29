@@ -4,7 +4,8 @@ let timer;
 function route(){
   clearInterval(timer);
   $("play").textContent="Play timeline";
-  const page=panels.find(p=>"#"+p.id===location.hash)||$("queue");
+  const page=panels.find(p=>"#"+p.id===location.hash)||(location.hash==="#inbox"?$("queue"):$("overview"));
+  document.title=page.querySelector("h1").textContent+" · SOC Detection & Response Lab";
   for(const p of panels) p.hidden=p!==page;
   for(const a of document.querySelectorAll("nav a")){
     if(a.getAttribute("href")==="#"+page.id)a.setAttribute("aria-current","page");
@@ -13,11 +14,18 @@ function route(){
   if(page.id==="overview")overview();
   if(page.id==="reportsView")report();
   if(page.id==="investigate")$("attach").textContent="Attach summary to #"+cases[selected].id;
-  if(location.hash==="#inbox")$("inbox").scrollIntoView();
+  if(["#inbox","#devices","#replayPanel"].includes(location.hash))$(location.hash.slice(1)).scrollIntoView();
+  else if(page.id==="queue"&&focusCase){
+    focusCase=false;
+    $("case").scrollIntoView({block:"start"});
+    $("title").focus({preventScroll:true});
+  }
   else window.scrollTo(0,0);
 }
 window.addEventListener("hashchange",route);
+let focusCase=false;
 function openCase(i,term=""){
+  focusCase=!term;
   $("find").value=term;
   $("filter").selectedIndex=0;
   select(i,false);
@@ -45,12 +53,17 @@ $("play").onclick=()=>{
   },1200);
 };
 function overview(){
-  $("totals").replaceChildren(...[...$("stats").children].map(x=>x.cloneNode(true)));
+  renderDashboard();
   $("priority").replaceChildren();
   $("assets").replaceChildren();
   const seen=new Set();
   for(const severity of ["High","Medium"])cases.forEach((c,i)=>{
-    if(c.severity===severity&&!work[i].resolved)$("priority").append(action("#"+c.id+" · "+c.name+" · "+work[i].owner,()=>openCase(i)));
+    if(c.severity===severity&&!work[i].resolved){
+      const row=action(c.name,()=>openCase(i));
+      row.prepend(node("span",severity,severity));
+      row.append(node("small",c.host+" · "+work[i].owner+"  ›"));
+      $("priority").append(row);
+    }
     if(seen.has(c.host))return;
     seen.add(c.host);
     $("assets").append(action(c.host+" / "+c.user+" · "+cases.filter(x=>x.host===c.host).length,()=>openCase(i,c.host)));
@@ -298,5 +311,54 @@ $("csv").onchange=async()=>{
     $("csvStatus").textContent=logs.length+" usable rows · Time / Host / Source / Protocol / Port / Country. Location comes from the CSV.";
     displayLogs();
   }catch{$("csvStatus").textContent="Check the CSV for datetime, host, srcstr or src, and proto.";}
+};
+function renderDashboard(){
+  const open=cases.map((c,i)=>i).filter(i=>!work[i].resolved);
+  const urgent=open.filter(i=>cases[i].severity==="High");
+  const free=open.filter(i=>work[i].owner==="Unassigned");
+  const done=cases.length-open.length;
+  const next=urgent[0]??open[0];
+  $("briefing").textContent=urgent.length?urgent.length+" high-priority "+(urgent.length===1?"case":"cases"):open.length?"Priority cases reviewed":"Shift complete";
+  $("summaryLine").textContent=next===undefined?"All reports reviewed. Check your decisions and prepare a handoff.":"Up next · "+cases[next].name+" on "+cases[next].host;
+  $("resume").textContent=next===undefined?"Review shift →":"Open #"+cases[next].id+" →";
+  $("resume").onclick=()=>{if(next===undefined)location.hash="reportsView";else openCase(next);};
+  $("totals").replaceChildren();
+  for(const [label,count,filter] of [["Open",open.length,1],["High priority",urgent.length,2],["Unassigned",free.length,4],["Reviewed",done,5]]){
+    const button=action("",()=>{
+      $("find").value="";$("filter").selectedIndex=filter;queue(true);location.hash="queue";
+    });
+    button.append(node("span",label+"  ↗"),node("b",count));
+    $("totals").append(button);
+  }
+  $("plot").replaceChildren();
+  $("eventCount").textContent=timeline.length+" events";
+  for(let i=0;i<8;i++){
+    const start=520+5*i;
+    const group=timeline.filter(e=>{
+      const [h,m]=e.time.split(":").map(Number);
+      return h*60+m>=start && h*60+m<start+5;
+    });
+    const label=(start<540?"08:":"09:")+String(start%60).padStart(2,"0");
+    const bar=action("",()=>{
+      for(const b of $("plot").children)b.setAttribute("aria-pressed",String(b===bar));
+      $("interval").replaceChildren(node("span",label+" · "+group.length+" events"));
+      for(const j of new Set(group.map(e=>e.i)))$("interval").append(action("#"+cases[j].id,()=>openCase(j)));
+    });
+    bar.setAttribute("aria-label",label+" · "+group.length+" events in five minutes");
+    bar.append(node("span",group.length));
+    const meter=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    meter.setAttribute("viewBox","0 0 32 90");
+    meter.setAttribute("preserveAspectRatio","none");
+    meter.setAttribute("aria-hidden","true");
+    const rect=document.createElementNS(meter.namespaceURI,"rect");
+    const height=Math.max(2,group.length*18);
+    for(const [key,value] of Object.entries({width:32,height,y:90-height,rx:5}))rect.setAttribute(key,value);
+    meter.append(rect);bar.append(meter);$("plot").append(bar);
+  }
+  $("interval").textContent="Select a five-minute interval to see cases.";
+}
+for(const b of document.querySelectorAll("#quick button"))b.onclick=()=>{
+  $("kind").selectedIndex=Number(b.dataset.kind);
+  resetInput();location.hash="investigate";
 };
 bookList();edit(0);coverage();route();

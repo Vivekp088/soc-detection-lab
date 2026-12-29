@@ -1,0 +1,21 @@
+#launcher,#labMenu{font:500 15px/1.4 system-ui,sans-serif;letter-spacing:normal;text-transform:none}
+#labMenu{display:inline-flex;align-items:center;gap:8px;background:#12233c;color:white;border:none;border-radius:30px;padding:10px 17px;cursor:pointer;min-height:44px}
+#labMenu:hover{background:#005bb7}
+#labMenu svg,#dock svg,#quick svg{display:block;width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:inherit}
+#launcher{box-sizing:border-box;margin:auto;width:min(800px,94vw);max-height:88dvh;background:white;color:#172840;border:0;border-radius:24px;box-shadow:0 25px 100px #01102955;padding:clamp(15px,3vw,30px);overflow:auto}
+#launcher::backdrop{background:#0c1b35a6;backdrop-filter:blur(9px)}
+#launcher .launchHead{display:flex;align-items:center;justify-content:space-between}
+#launcher h2{font:700 25px/1.3 system-ui;color:#13253b;letter-spacing:-.03em;margin:0}
+#launcher #labClose{background:#edf2f8;color:#172840;border:none;width:44px;height:44px;cursor:pointer;border-radius:50%;padding:0}
+#launcher #labSearch{display:block;width:100%;min-height:44px;box-sizing:border-box;border:1px solid #9faebf;border-radius:12px;padding:10px 14px;font:16px system-ui;margin:18px 0;background:white;color:#10243a}
+#labLinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#launcher [hidden]{display:none!important}
+#labLinks strong,#labLinks a{display:block;color:#172840;line-height:1.4;text-decoration:none;padding:12px 8px;border-radius:9px;font-size:15px}
+#labLinks strong{font-weight:700;color:#0055ae;font-size:13px}
+#labLinks a:hover,#labLinks a:focus-visible{background:#eaf3ff;color:#074e9f}
+#launcher p{color:#304868}
+body:has(#launcher[open]){overflow:hidden}
+#socBar{display:flex;align-items:center;justify-content:space-between;background:#f8fafc;color:#182943;padding:8px 4%;font:600 14px system-ui;gap:10px;flex-wrap:wrap}
+#socBar a{color:#174777;text-decoration:none}
+@media(max-width:620px){#labLinks{grid-template-columns:1fr 1fr;gap:6px}#labLinks a{font-size:14px;overflow-wrap:anywhere}#labMenu{font-size:14px;padding:9px 13px}}
+@media(prefers-reduced-motion:no-preference){#launcher[open]{animation:labOpen .2s ease-out}@keyframes labOpen{from{opacity:0;transform:translateY(8px)}}}

@@ -109,7 +109,7 @@ function queue(sync=false) {
   const term = $("find").value.toLowerCase().trim();
   cases.forEach((c,i)=>{
     const w = work[i];
-    if (![true,!w.resolved,c.severity==="High",w.owner==="Me"][$("filter").selectedIndex]) return;
+    if (![true,!w.resolved,c.severity==="High"&&!w.resolved,w.owner==="Me",!w.resolved&&w.owner==="Unassigned",w.resolved][$("filter").selectedIndex]) return;
     if (![c.name,c.user,c.host,c.key,c.id].join(" ").toLowerCase().includes(term)) return;
     matches.push(i);
     const row = action(c.name,()=>select(i,true));
