@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'; connect-src 'self'; worker-src 'self'; img-src 'self' blob: data:">
+<title>Dashboard · SOC Detection &amp; Response Lab</title>
+<link rel="stylesheet" href="operations.css">
+<script defer src="triage.js"></script><script defer src="operations.js"></script><script defer src="public-indicator.js"></script><script defer src="evidence.js"></script><script defer src="studio.js"></script><script defer src="lab.js"></script>
+<link rel="stylesheet" href="dashboard.css"><link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="launcher.css">
+<script defer src="launcher.js"></script>
+</head>
+<body>
+<header class="top">
+<a class="brand" href="#overview"><svg width="31" height="34" viewBox="0 0 32 34" aria-hidden="true"><path d="M16 2 30 7v9Q29 26 16 32 3 26 2 16V7Z M6 17h6l3-7 3 12 3-6h5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>SOC <span>Detection &amp; Response </span>Lab</span></a>
+<nav aria-label="Main" id="dock">
+<a href="#overview" data-icon="home">Dashboard</a>
+<a href="#queue" data-icon="case">Incidents</a>
+<a href="#investigate" data-icon="search">Investigate</a>
+<a href="#reportsView" data-icon="report">Reports</a>
+<a href="#kb" data-icon="book">KB</a>
+</nav>
+<button id="labMenu" data-icon="grid" aria-haspopup="dialog">All tools</button>
+</header>
+<dialog id="launcher" aria-labelledby="launchTitle">
+<div class="launchHead"><h2 id="launchTitle">All tools</h2><button id="labClose" aria-label="Close menu">✕</button></div>
+<input type="search" id="labSearch" placeholder="Find a tool or task" aria-label="Find a tool or task">
+<div id="labLinks">
+<div><strong>Operations</strong>
+<a href="#overview">Dashboard</a>
+<a href="#queue">Incident queue</a>
+<a href="#investigate">Investigate</a>
+<a href="#email">Email triage · Gmail / EML</a>
+<a href="#logs">Log lab · CSV</a>
+<a href="#reportsView">Reports &amp; handoff</a>
+<a href="#kb">Knowledge base</a><a href="#integrations">Settings · Integrations</a></div>
+<div><strong>Engineering</strong>
+<a href="desk.html">Detection desk</a>
+<a href="workspace.html">Event explorer</a>
+<a href="shift.html">Rule tuning</a>
+<a href="datasets.html">Datasets</a>
+<a href="guide.html">Field guide</a></div>
+<div><strong>Practice</strong>
+<a href="awareness.html">Security awareness</a>
+<a href="case.html">Case walkthrough</a>
+<a href="index.html">Lessons</a>
+<a href="#replayPanel">Shift replay</a>
+<a href="#devices">Assets &amp; identities</a></div>
+</div>
+<p id="emptyLaunch" hidden>No matches. Try “logs” or “reports”.</p>
+</dialog>
+<main>
+<div id="notice" role="status"></div>
+<div id="queue" class="page" hidden>
+<div class="line"><div><small>Tuesday &nbsp; / &nbsp; Morning shift</small>
+<h1>Incident queue</h1></div><button id="save">Export shift ↓</button></div>
+<div class="stats" id="stats" aria-live="polite"></div>
+<div class="layout">
+<section id="inbox" aria-label="Reports">
+<label>Find reports<input type="search" id="find" placeholder="Person, device, domain or ID"></label>
+<div class="line"><select id="filter" aria-label="Queue filter"><option>All reports</option><option>Open</option><option>High priority</option><option>Mine</option><option>Unassigned</option><option>Reviewed</option></select><span id="count"></span></div>
+<div id="reports"></div>
+</section>
+<section id="case" aria-label="Selected incident">
+<a class="back" href="#inbox">↑ Reports</a>
+<div class="line"><small id="meta"></small><select id="owner" aria-label="Assigned analyst"><option>Unassigned</option><option>Me</option><option>IT lead</option></select></div>
+<h2 id="title" tabindex="-1"></h2>
+<p id="brief"></p>
+<div class="shortcuts"><a href="#investigate" id="pivot">Inspect domain ↗</a><a href="#reportsView">Case log</a><a href="#kb">Write KB</a></div>
+<div id="views" role="group" aria-label="Investigation views">
+<button aria-pressed="true">Inspect</button><button aria-pressed="false">Trace</button><button aria-pressed="false">Respond</button>
+</div>
+<div id="inspect">
+<div id="artifact"></div>
+<p>Select a piece of evidence to examine it.</p>
+<div id="clues"></div><div id="finding" aria-live="polite"></div>
+<button class="primary" id="trace">Trace activity →</button>
+</div>
+<div id="activity" hidden>
+<h3>Event timeline</h3><ol id="events"></ol>
+<h3>Matching evidence across reports</h3><div id="links"></div>
+<button id="respond" class="primary">Choose a response →</button>
+</div>
+<div id="decision" hidden>
+<h3>Record your assessment</h3>
+<p id="progress"></p>
+<label>Classification<select id="classification"><option value="">Select a finding</option><option>Suspected incident</option><option>Expected activity</option><option>Needs evidence</option></select></label>
+<label>Confidence<select id="confidence"><option>Low</option><option>Medium</option><option>High</option></select></label>
+<label>Evidence, impact and next action<textarea id="note" maxlength="1400" rows="3" placeholder="Cite a finding and explain what it changes."></textarea></label>
+<h3>What would you do first?</h3><div id="actions"></div>
+<div id="result" aria-live="polite"></div>
+
+<button id="retry">Retry this report</button>
+</div>
+</section>
+</div>
+</div>
+<div class="page" id="overview">
+<div class="line intro"><div><small>Northline Studio &nbsp; / &nbsp; Tuesday morning</small><h1>Security overview</h1></div><span class="sim">Training shift · 32 employees</span></div>
+<section id="fast">
+<div class="line"><label for="paste">Check an indicator</label><a class="textLink" href="#investigate">Examples &amp; results →</a></div>
+<div class="fastRow"><textarea id="paste" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a link, IPv4, domain, email or SHA-256"></textarea>
+<button class="primary" id="go">Check now</button><button id="choose">Choose file</button><input type="file" id="quickFile" hidden></div>
+<p>Drop a file here for local review, including Gmail .eml and email .txt files.</p>
+<p id="fastMode">Pastes and files are checked locally. Enable automatic public checks in Investigate.</p>
+</section>
+<div class="hero">
+<div><span class="eyebrow">Shift briefing</span><h2 id="briefing"></h2><p id="summaryLine"></p>
+<button id="resume">Continue shift</button> <a href="#replayPanel">Replay shift →</a></div>
+<div class="activity"><div class="line"><strong>Event activity</strong><span id="eventCount"></span></div>
+<div id="plot" role="group" aria-label="Activity by five-minute interval"></div>
+<div class="line scale"><span>08:40</span><span>09:00</span><span>09:20</span></div>
+<div id="interval" aria-live="polite"></div></div>
+</div>
+<div id="totals"></div>
+<div class="line"><h2>Quick actions</h2><a class="textLink" href="#investigate">Open Investigate →</a></div>
+<div id="quick">
+<button data-icon="globe" data-kind="0">Check IP</button>
+<button data-icon="search" data-kind="2">Inspect link</button>
+<button data-icon="mail" data-kind="3">Review email</button>
+<button data-icon="report" data-kind="4">Check file</button>
+<button data-icon="image" data-kind="5">Inspect image</button>
+<a data-icon="bars" href="#logs">Explore logs</a>
+</div>
+<div class="split"><section id="devices"><h2>Assets &amp; identities</h2><p>Select a device to filter its reports.</p><div id="assets"></div></section>
+<section><div class="line"><h2>Next to triage</h2><a class="textLink" href="#queue">View all →</a></div><div id="priority"></div></section></div>
+<section id="replayPanel"><h2>Morning replay</h2><p>Move through the shift to reconstruct the sequence. The queue retains the complete case files.</p><label>Events revealed<input id="clock" type="range" min="1" value="1"></label><div class="line"><button id="play">Play timeline</button><span id="when"></span></div><ol id="replay"></ol></section>
+</div>
+<div class="page" id="investigate" hidden>
+<div class="line"><div><small>Evidence desk</small><h1>Investigate</h1></div><a class="textLink" href="#integrations">Settings · Integrations →</a></div>
+<div id="examples" aria-label="Test examples"><strong>Try a check</strong><button id="demoFilter">Filter test</button><button id="demoIP">Public IP</button><button id="demoMailDomain">Email domain</button><button id="demoHash">EICAR hash</button><button id="demoLink">Disguised link</button><button id="demoImpersonation">Lookalike domain</button><button id="demoEmail">Email mismatch</button><button id="qrExample">QR &amp; text</button><button id="nestedExample">Nested link</button></div>
+<p id="expected" role="status"></p>
+<div class="split"><section>
+<label>Evidence type<select id="kind"><option>IP address</option><option>Website</option><option>URL</option><option>Email</option><option>File</option><option>Image</option><option>Document · PDF or Office</option><option>Bulk · logs or CSV</option></select></label>
+<label>Expected domain · optional, compared locally<input id="trustedDomain" spellcheck="false" placeholder="company.com"></label>
+<div id="samplePreview"></div><label id="upload" hidden><span id="fileHint">Drop or choose a local file · 25 MiB max</span><input id="blob" type="file"></label>
+<label><span id="hint">IPv4 address</span><textarea id="raw" rows="4" spellcheck="false"></textarea></label>
+<button id="run" class="primary">Analyze</button> <button id="example">Try example</button> <button id="clear">Clear</button>
+<p>Paste or choose a file to analyze locally. Files stay local. Image mode reads QR codes and English text. For Gmail, open the message → More (⋮) → Download message. Use .eml or .txt up to 8 MiB. Export spreadsheets as CSV. The submitted site is never visited.</p>
+<div class="permission">
+<label><input type="checkbox" id="automatic" autocomplete="off"> Auto-check public indicators in this tab</label>
+<p>Applies to individual pasted or entered hosts, links, IPv4 addresses, hashes and single-indicator examples. Only a host, public IPv4 or SHA-256 goes to enabled providers. They may log it. Keep sensitive data local. Emails, files, images, documents, batches and extracted destinations require a separate check.</p>
+<a href="#integrations">Manage sources</a></div>
+<details id="advanced"><summary>Advanced · Import provider reports</summary>
+<p>Optional. Local checks and connected sources work without imports. Match a previously analyzed indicator using normalized JSON collected within 24 hours. Imported results are unsigned.</p>
+<label>Import matching reports<input id="imports" type="file" multiple accept=".json" disabled></label>
+<p id="importMsg" role="status"></p><div id="coverage"></div>
+<details><summary>Supported format</summary>
+<p>Use an ISO 8601 UTC time for checked. Supply a normalized report from reputation.py or map vendor fields to this format.</p>
+<code>{"indicator":"192.0.2.14","checked":"UTC timestamp","sources":[{"name":"RDAP","status":"unknown","context":{"country":"US","network":"Example"}}]}</code>
+</details></details>
+<details id="drill"><summary>Test the detection rules</summary><p>Run labeled examples locally or supply up to 200 CSV rows with two columns, label and URL. Use review or ordinary. No public checks.</p><label>Optional validation CSV<input id="validation" type="file" accept=".csv"></label><button id="measure">Run benchmark</button><div id="metrics" role="status"></div></details>
+</section>
+<section id="combined"><div class="line"><h2>Combined findings</h2><button id="mode" aria-pressed="false">Guided view</button></div>
+<div id="mailReview" aria-live="polite"></div>
+<div id="assessment" role="status"></div>
+<div id="guide"></div><div id="output">Choose a sample or enter an indicator.</div>
+<div id="relations"></div><div class="line"><h3>Provider checks</h3><button class="primary" id="lookup" disabled>Check public sources</button></div>
+<div id="picks"></div><p id="sharing"></p><div id="live"></div>
+<div id="chronology"></div><div id="handoff"></div><div id="caseActions"><button id="exportCheck" disabled>Export findings</button> <button id="newIncident" disabled>Create incident</button> <button id="attach" disabled>Attach summary</button></div>
+<p id="checkNote" role="status"></p>
+<p>Exports and saved cases include displayed indicators and evidence. Saved records stay in this browser.</p></section></div>
+</div>
+<div class="page" id="integrations" hidden>
+<div class="line"><div><small>Settings</small><h1>Integrations</h1></div><a class="textLink" href="#investigate">Back to Investigate →</a></div>
+<section><div class="line"><h2>Provider connections</h2><button id="reloadProviders">Refresh status</button></div>
+<p id="integrationStatus" role="status"></p>
+<p>Select sources to use in this browser. Configuration status shows which connectors can be called. Individual results report availability. Providers that require keys start off until you enable them.</p>
+<label>Filter checks<select id="category"><option value="">All checks</option><option value="ip">IPv4</option><option value="mail">Email policies</option><option value="host">Hosts &amp; links</option><option value="hash">File hashes</option><option value="locked">API key required</option></select></label>
+<div id="connectors"></div></section>
+<section><h2>Server credentials</h2><p>Only the site owner should configure existing authorized keys in the hosting environment as secrets. Use the variable name listed under each source. Refresh status after deployment. Never paste API keys into Investigate or a report.</p>
+<h3>Advanced imports</h3><p>Talos, OTX, GreyNoise, other RDAP reports and urlscan support normalized JSON import only. Open Investigate → Advanced after analyzing an indicator.</p></section>
+</div>
+<div class="page" id="logs" hidden>
+<small>Historical telemetry / Network</small><h1>Log lab</h1>
+<section><h2>AWS Honeypot Attack Data</h2>
+<p><a href="https://www.kaggle.com/datasets/casimian2000/aws-honeypot-attack-data" target="_blank" rel="noopener noreferrer">Kaggle · casimian2000 ↗</a> · Version 1 · AWS_Honeypot_marx-geo.csv</p>
+<div class="stats"><div><b>451,581</b>Records</div><div><b>9</b>Hosts</div><div><b>327,991</b>TCP rows</div><div><b>69,602</b>Unique source IPs</div></div>
+<p><a href="https://www.coscipress.com/api/file/download/20260827/15220590ed22357-1cc5-42c2-8c21-aea411e068e4/JSC-36.pdf" target="_blank" rel="noopener noreferrer">Published benchmark · Figure 6 ↗</a> · Totals include repeated observations. Compare with the sample below. A network event alone does not establish compromise.</p>
+<label>Load an extracted CSV locally · first 2 MiB, up to 5,000 rows<input type="file" id="csv" accept=".csv"></label>
+<div id="csvStatus" role="status"></div><label>Filter by address, host, country or protocol<input id="logQuery" type="search"></label>
+<div id="logRows"></div></section></div>
+<div class="page" id="reportsView" hidden>
+<small>Shift handoff / Documentation</small><h1>Reports</h1><section><h2>Saved investigations</h2><label>Search investigations<input type="search" id="historySearch" placeholder="Indicator, case or finding"></label><label><input type="checkbox" id="favorites"> Bookmarks only</label><div id="comparison" role="status"></div><div id="savedCases"></div></section>
+<section><h2>Incident handling record</h2><label>Case<select id="record"></select></label><div id="recordText"></div>
+<label>Log an action<textarea rows="2" maxlength="700" id="actionText" placeholder="Who did what, when, and what remains unverified?"></textarea></label>
+<button id="logAction">Add timestamped entry</button> <button id="download">Export report</button> <button id="toKB">Draft KB from case</button>
+</section>
+<section><h2>Worked example · INC-244</h2>
+<code>09:02  PROXY   DES-01  host=benefits-check.example
+09:04  STAFF   Password submission reported
+09:06  AUTH    MFA denied · unfamiliar browser</code>
+<p><strong>09:08 · Triage</strong> High priority. Iris confirmed password entry. A denied prompt cannot establish whether other sessions succeeded.</p>
+<p><strong>09:12 · Handling</strong> Identity lead initiated recovery through the company portal and requested session revocation. Preserved sign-in records. Temporary interruption to Design expected.</p>
+<p><strong>09:25 · Handoff</strong> Keep open pending revocation confirmation, review of successful sign-ins and checks for other recipients. Escalate unexplained sessions to IT. See KB-001.</p>
+</section><section><h2>Shift review</h2><p id="score"></p><button id="reset">Reset shift</button></section></div>
+<div class="page" id="kb" hidden>
+<small>Team procedures / Local library</small><h1>Knowledge base</h1>
+<div class="split"><section><label>Search procedures<input type="search" id="kbFind"></label><button id="newKB">New article</button><div id="articles"></div></section>
+<section><h2 id="kbTitle">Article</h2><div id="fields"></div>
+<button id="saveKB" class="primary">Save article</button> <button id="exportKB">Export text</button><p role="status" id="kbMsg"></p>
+</section></div></div>
+<footer>Training workspace · Shift notes and articles are stored in this browser. Keep sensitive information out of records. No actions are sent to company systems.</footer>
+</main>
+</body></html>

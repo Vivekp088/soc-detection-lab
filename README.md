@@ -6,6 +6,8 @@
 
 [**Illustrated case study**](docs/case-study/README.md) · [Contributing](CONTRIBUTING.md) · [Open demo](https://vivekp088.github.io/work/soc/shift.html)
 
+**[Standalone analyst desk](docs/analyst-desk.md)** · Run `python standalone.py` and `python -m http.server 8765 --bind 127.0.0.1 --directory soc-public`. Inspect links, email and file hashes locally, compare optional reputation reports, and export a case.
+
 Correlate an alert, test a detection rule and hand an incident to the next analyst.
 
 [Work an incident](https://vivekp088.github.io/work/soc/shift.html) · [Local exercise](https://vivekp088.github.io/work/soc/shift.html#bench)

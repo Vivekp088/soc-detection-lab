@@ -1,0 +1,18 @@
+#samplePreview canvas{display:block;width:min(100%,310px);margin:12px auto;border:1px solid #d4dfec;border-radius:12px}
+#combined .line:first-child{margin-top:0;border:none;padding-top:0}
+#combined,#investigate section,#savedCases,#comparison,#metrics{min-width:0;overflow-wrap:anywhere}
+#guide:not(:empty),#metrics:not(:empty),#picks:not(:empty){background:#edf6ff;color:#153955;border-radius:16px;padding:15px;margin:12px 0}
+#picks label,#favorites{display:flex;align-items:center;gap:10px}
+#picks input,#favorites{width:20px;min-height:20px;flex-shrink:0;accent-color:#075eb7}
+#favorites{display:inline-block;vertical-align:middle}
+#handoff button,#savedCases button,#chronology button{margin:4px 5px 4px 0}
+#handoff:not(:empty){border-top:1px solid #d4dfec;padding:10px 0}
+#relations details,#chronology details,#drill{margin:15px 0;padding:12px;border:1px solid #d4dfec;border-radius:14px}
+#chronology canvas{width:100%;display:block;border-radius:12px;margin:10px 0}
+#chronology code,#comparison code,#savedCases code{white-space:pre-wrap;max-height:24rem;overflow:auto}
+.edgeRow{padding-top:8px}
+#combined.guided #live,#combined.guided #chronology,#combined.guided #output p:not(.warning){display:none}
+#combined.guided #guide{font-size:1.1rem}
+.printSheet{display:none}
+@media(max-width:900px){#investigate .split{grid-template-columns:minmax(0,1fr)}#combined .line{flex-wrap:wrap}#investigate button{white-space:normal;max-width:100%}}
+@media print{body:has(.printSheet)>:not(.printSheet){display:none!important}.printSheet{display:block;color:#111}.printSheet pre{white-space:pre-wrap;overflow-wrap:anywhere}}
