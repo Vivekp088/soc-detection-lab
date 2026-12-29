@@ -134,6 +134,19 @@ const engine = process.env.TEST_BROWSER || "chromium";
     await p.setInputFiles("#csv",{name:"sample.csv",mimeType:"text/csv",buffer:Buffer.from("datetime,host,srcstr,proto,cc\n09:10,sensor,192.0.2.14,TCP,US")});
     await p.click("#logRows button");
     assert.match(await p.innerText("#output"),/192.0.2.14/);
+    await p.setInputFiles("#imports",["VirusTotal","AbuseIPDB"].map((name,i)=>({
+      name:name+".json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({
+        indicator:"192.0.2.14",checked:new Date().toISOString(),
+        sources:[{name,status:i?"no flags":"flagged",context:{country:i?"US":"CA"}}]}))
+    })));
+    await p.getByText("Sources disagree · investigate").waitFor();
+    assert.match(await p.innerText("#output"),/Location disagreement/);
+    await p.click("#attach");
+    await p.click('nav a[href="#reportsView"]');
+    assert.match(await p.innerText("#recordText"),/AbuseIPDB/);
+    await p.click("#toKB");
+    assert.match(await p.inputValue("#field6"),/INC-/);
+    await p.click('nav a[href="#investigate"]');
     await p.selectOption("#kind","Image");
     await p.click("#example");
     await p.getByText(/Unknown or mismatched/).waitFor();

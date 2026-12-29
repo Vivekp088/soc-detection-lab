@@ -1,5 +1,24 @@
 # SOC Detection & Response Lab | Analyst desk
 
+## Investigate a shift
+
+Open the standalone home page. Use Overview to replay the morning or select an asset.
+In Incidents, check two clues and open Trace. Record a classification, confidence
+and reasoning before selecting a response. Grading checks the action and classification.
+It does not evaluate the quality of free text. Reports includes an example and a
+timestamped log. Draft KB copies the reviewed clues and notes into an editable article.
+Save the article and export as text for a portable copy. Records are browser-local,
+not synchronized. Reset shift clears case data but keeps articles.
+
+Investigate accepts indicators and files locally. The three collector integrations
+below use existing credentials. Import matching JSON snapshots from one or more
+providers. The newest collection per indicator and provider wins in Investigate.
+Talos, OTX, GreyNoise, RDAP, ThreatFox, MalwareBazaar and urlscan require conversion
+to the displayed schema by the analyst. No provider result is independently authenticated.
+Log lab accepts a locally extracted Kaggle AWS Honeypot Attack Data CSV. Only a prefix
+is read. It skips unsupported rows and cannot parse multiline quoted fields. Imported
+IP context is historical and isolated from the five shift narratives.
+
 ## Run without accounts
 
 From the repository root, run `python standalone.py` and then

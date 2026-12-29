@@ -125,7 +125,7 @@ function queue(sync=false) {
   if (!n) $("reports").append(node("p","No matches. Clear search or change the filter."));
 }
 function view(index) {
-  if(index===1 && !work[selected].traced){work[selected].traced=true;logEntry("Timeline opened");}
+  if(index===1 && !work[selected].traced){work[selected].traced=true;logEntry("Timeline opened");decide();}
   ["inspect","activity","decision"].forEach((id,j)=>{
     $(id).hidden = j!==index;
     const tab = $("views").children[j];
@@ -186,7 +186,7 @@ function select(i,focus) {
   }));
   $("links").replaceChildren(node("code",c.key));
   const related = cases.map((other,j)=>({other,j})).filter(({other,j})=>i!==j && other.key===c.key);
-  for(const {other,j} of related) $("links").append(action("#"+other.id+" · "+other.name+" →",()=>select(j,true)));
+  for(const {other,j} of related) $("links").append(action("#"+other.id+" · "+other.name+" →",()=>{$("find").value="";$("filter").selectedIndex=0;select(j,true);}));
   $("links").append(node("p",related.length?"A shared domain suggests a connection. Check each event before assuming a shared cause.":"No matching domain in the other reports."));
   view(0);
   decide();

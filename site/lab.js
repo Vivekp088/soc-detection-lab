@@ -97,10 +97,16 @@ function summarize(){
   const out=$("output");
   out.replaceChildren(node("h3",conflict?"Sources disagree · investigate":flags.length?"Provider flags · review":item.flags.length?"Local warning · verify":"Inconclusive · verify independently"));
   for(const x of item.indicators)out.append(node("code",x));
+  if($("kind").selectedIndex===0){
+    const matches=logs.filter(row=>row[2]===item.indicators[0]);
+    if(matches.length)out.append(node("p","Historical CSV · "+matches.length+" matching rows · "+[...new Set(matches.map(r=>r[5]))].slice(0,5).join(", ")+" · "+new Set(matches.map(r=>r[1])).size+" sensors"));
+  }
   for(const x of item.flags)out.append(node("p","! "+x,"warning"));
   for(const x of item.facts)out.append(node("p",x));
   for(const x of item.indicators){
     const r=rows.find(r=>r.indicator===x && r.sources.length);
+    const countries=[...new Set((r?.sources||[]).map(s=>s.context?.country).filter(Boolean))];
+    if(countries.length)out.append(node("p",(countries.length>1?"Location disagreement":"Network country")+" · "+countries.join(" / ")));
     out.append(node("p",x+" · "+(r?r.sources.map(s=>s.name+" "+s.status).join(" / "):"No provider results")));
   }
   $("imports").disabled=!item.indicators.length;
@@ -175,6 +181,8 @@ function download(name,text){
 cases.forEach((c,i)=>$("record").append(new Option("#"+c.id+" · "+c.name,i)));
 function report(){
   const c=cases[selected],w=work[selected];
+  if($("actionText").dataset.case!==c.id)$("actionText").value="";
+  $("actionText").dataset.case=c.id;
   $("record").value=selected;
   $("recordText").replaceChildren(node("h3","#"+c.id+" · "+c.name),
     node("p",[c.user,c.host,c.severity,w.owner,w.resolved?"Reviewed":"Open"].join(" / ")),
@@ -269,7 +277,7 @@ function displayLogs(){
 $("logQuery").oninput=displayLogs;
 $("csv").onchange=async()=>{
   const file=$("csv").files[0];
-  logs=[];$("logRows").replaceChildren();$("logQuery").value="";
+  logs=[];clearResults();$("logRows").replaceChildren();$("logQuery").value="";
   if(!file)return;
   try{
     const cap=2097152;
