@@ -233,7 +233,7 @@ const engine = process.env.TEST_BROWSER || "chromium";
     await p.click("#newIncident");
     await history.getByText("Evidence inventory · 2",{exact:true}).waitFor();
     assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(saved)),/Temporary personal text/);
-    await history.getByLabel("Status",{exact:true}).selectOption("Closed");
+    await history.getByRole("combobox",{name:"Status",exact:true}).selectOption("Closed");
     await history.getByRole("button",{name:"Save decision"}).click();
     await history.getByText(/Enter a conclusion and disposition/).waitFor();
     await p.click('#dock a[href="#investigate"]');
