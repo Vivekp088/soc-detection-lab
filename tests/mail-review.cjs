@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const { File } = require("node:buffer");
 const { webcrypto } = require("node:crypto");
 const context = vm.createContext({File,crypto:webcrypto,TextEncoder,TextDecoder,URL,atob});
-for(const name of ["triage","public-indicator","evidence"]){
+for(const name of ["triage","public-indicator","suffixes","legacy-digest","analysis","evidence"]){
   vm.runInContext(fs.readFileSync(path.join(__dirname,"../site",name+".js"),"utf8"),context);
 }
 const inspect=vm.runInContext("Evidence.inspect",context);
@@ -44,4 +44,14 @@ test("text input extracts links without retaining body",async()=>{
   assert.equal(result.mail.score,20);
   assert.deepEqual(Array.from(result.indicators),["example.net"]);
   assert.doesNotMatch(JSON.stringify(result),/\/private/);
+});
+
+test("256 synthetic language variants",()=>{
+  const r=vm.runInContext("Insight.benchmark()",context);
+  assert.deepEqual([r.hits,r.quiet],[176,80],r.errors.join("\n"));
+});
+test("local file identifiers match known values",async()=>{
+  const r=await inspect(4,"",new File(["abc"],"example.txt"));
+  assert.match(JSON.stringify(r),/900150983cd24fb0d6963f7d28e17f72/);
+  assert.match(JSON.stringify(r),/a9993e364706816aba3e25717850c26c9cd0d89d/);
 });

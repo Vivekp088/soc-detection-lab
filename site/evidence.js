@@ -21,10 +21,12 @@ const Evidence=(()=>{
     });
   }
   function add(r,indicator,source){
-    if(!indicator||r.indicators.length>=40)return;
+    if(!indicator)return;
+    if(r.indicators.length>=80||r.edges?.length>=120)r.capped=true;
+    if(r.indicators.length>=80)return;
     if(!r.indicators.includes(indicator))r.indicators.push(indicator);
     r.edges??=[];
-    if(r.edges.length<60&&!r.edges.some(e=>e[0]===source&&e[1]===indicator))r.edges.push([source,indicator]);
+    if(r.edges.length<120&&!r.edges.some(e=>e[0]===source&&e[1]===indicator))r.edges.push([source,indicator]);
   }
   function inspectText(r,text,source){
     text=text.slice(0,500000).replaceAll("&amp;","&").replaceAll("[.]",".");
@@ -60,9 +62,11 @@ const Evidence=(()=>{
     ];
     const reasons=rules.filter(([pattern])=>r.flags.some(f=>pattern.test(f)))
       .map(([,points,label])=>({points,label}));
+    reasons.push(...(r.signals||[]));
     const score=Math.min(100,reasons.reduce((n,x)=>n+x.points,0));
     const limited=[...r.flags,...r.facts].some(x=>/unavailable|unsupported|skipped|limit reached|incomplete|stopped at|could not be parsed|First 30 links|Unparsed link|truncated/i.test(x));
-    const verdict=score>=50?"High risk · suspected phishing":score>=20||r.flags.length?"Review before acting":limited?"Insufficient evidence":"Few warning signs";
+    const missing=r.facts.some(f=>/^(SPF|DKIM|DMARC).*unknown/.test(f));
+    const verdict=score>=50?"High risk · suspected phishing":score>=20||r.flags.length?"Review before acting":limited||missing?"Insufficient evidence":"Few warning signs";
     const steps=[score>=50?"Hold the message and report it to your security team. Preserve the original email.":"Verify unexpected requests through a known contact before replying or opening anything."];
     if(limited)steps.push("Review is incomplete. Check the original message and gateway records.");
     if(r.attachments.length)steps.push("Keep attachments closed. Compare their hashes against approved internal records.");
@@ -80,6 +84,23 @@ const Evidence=(()=>{
     if(!str.trim())throw Error("Choose a non-empty message.");
     const r=Triage.email(head||(/^[^\s@]+@[^\s@]+$/.test(str)?str:"From:"));
     r.attachments=[];
+    const details={};
+    for(const key of ["subject","from","reply-to","return-path","to","date","message-id"])details[key]=header(head,key);
+    const visible=details.from.split("<")[0];
+    const fromDomain=r.mailDomains[0]||"";
+    if(visible.includes("@")&&details.from.includes("<")&&!visible.toLowerCase().includes("@"+fromDomain+" "))r.flags.push("Possible impersonation. Displayed mailbox needs verification.");
+    if(/xn--|[^\x00-\x7F]/.test(details.from.split("<").pop()))r.flags.push("Internationalized name. Verify spelling.");
+    for(const fact of r.facts.filter(f=>/^(SPF|DKIM|DMARC) /.test(f))){
+      if(/\bpass\b/.test(fact)&&/fail|error/.test(fact))r.flags.push("Conflicting "+fact.split(" ")[0]+" results. Confirm with the gateway.");
+    }
+    let messageText="";
+    // This transient view is deliberately excluded from serialization and exports.
+    Object.defineProperty(r,"local",{value:{details,files:[]}});
+    function collect(content){
+      const plain=content.slice(0,500000).replace(/<[^>]{0,512}>/g," ").replace(/&nbsp;/gi," ");
+      messageText=(messageText+" "+plain).slice(0,125000);
+      inspectText(r,content,"Message body");
+    }
     r.facts=r.facts.filter(s=>!s.startsWith("Literal links")&&!s.startsWith("Headers are"));
     r.facts.push("Authentication fields are reported values. Verify them against your receiving mail system.");
     r.events=[];
@@ -134,7 +155,11 @@ const Evidence=(()=>{
         const archive=/\.(zip|7z|rar|gz|tar)$/i.test(file.name);
         if(active)r.flags.push("Active attachment type or executable signature detected.");
         else if(archive)r.flags.push("Archive attachment. Contents were not inspected.");
-        r.attachments.push({name:file.name,bytes:bytes.length,sha256:scan.indicators[0],risk:active?"Potentially active":archive?"Archive":"Unverified"});
+        const format=signature(bytes);
+        const mismatch=wrongExtension(file.name,format);
+        if(mismatch)r.flags.push("Active attachment review required. Name and signature differ.");
+        r.local.files.push(file);
+        r.attachments.push({name:file.name,declared:file.type||"Unspecified",format,mismatch,bytes:bytes.length,sha256:scan.indicators[0],risk:active?"Potentially active":archive?"Archive":"Unverified"});
         add(r,scan.indicators[0],"Attachment · "+file.name);
         r.facts.push("Attachment · "+file.name+" · "+bytes.length+" bytes · SHA-256 "+scan.indicators[0]);
         r.flags.push(...scan.flags);
@@ -146,18 +171,22 @@ const Evidence=(()=>{
         try{content=new TextDecoder(type.match(/charset="?([\w-]+)/i)?.[1]||"utf-8").decode(bytes);}
         catch{content=decoder.decode(bytes);}
         if(content.length>500000)r.facts.push("Message text truncated at 500,000 characters.");
-        inspectText(r,content,"Message body");
+        collect(content);
       }
     }
     if(!hasHeaders){
       if(str.length>500000)r.facts.push("Message text truncated at 500,000 characters.");
-      inspectText(r,decoder.decode(decodePart(str.slice(0,500000),"")),"Message body");
+      collect(decoder.decode(decodePart(str.slice(0,500000),"")));
     }
     else if(first>=0)await part(str,0);
     else{
       r.facts.push("Incomplete message. No separate body found.");
       inspectText(r,head,"Message body");
     }
+    r.local.body=messageText.trim().slice(0,8000);
+    if(!messageText.trim())r.facts.push("Readable body unavailable.");
+    if(messageText.length>=125000)r.facts.push("Context truncated at 125,000 characters.");
+    Insight.context(r,details.subject,messageText);
     r.facts.push(visited+" MIME parts examined · limited static review. No attachments executed.");
     return r;
   }
@@ -186,6 +215,9 @@ const Evidence=(()=>{
       const n=u16(cursor+28),name=decoder.decode(bytes.subarray(cursor+46,cursor+46+n));
       const size=u32(cursor+20),pos=u32(cursor+42),method=u16(cursor+10),encrypted=u16(cursor+8)&1;
       cursor+=46+n+u16(cursor+30)+u16(cursor+32);
+      r.entries??=[];
+      r.entries.push({name:name.slice(0,180),encrypted:Boolean(encrypted),compressed:size});
+      if(encrypted)r.facts.push("Encrypted entry found. Archive coverage incomplete.");
       if(/vbaProject\.bin$/i.test(name))r.flags.push("Office macro project present. Review before opening.");
       if(/\/embeddings\//i.test(name))r.flags.push("Embedded Office object detected.");
       if(!/\.rels$|(?:word\/document|xl\/sharedStrings|ppt\/slides\/slide\d+|docProps\/core)\.xml$/i.test(name))continue;
@@ -198,9 +230,15 @@ const Evidence=(()=>{
       let xml=decoder.decode(data);
       if(/\.rels$/i.test(name)){
         for(const m of xml.matchAll(/<Relationship\b[^>]{1,4096}>/gi)){
-          if(/TargetMode=["']External/i.test(m[0]))inspectText(r,m[0],"Office relationship");
+          if(/TargetMode=["']External/i.test(m[0])){
+            r.facts.push("External Office relationship present.");inspectText(r,m[0],"Office relationship");
+          }
         }
-      }else inspectText(r,xml.replace(/<[^>]{0,400}>/g," "),"Office text");
+       }else{
+        const plain=xml.replace(/<[^>]{0,400}>/g," ").replace(/\s+/g," ");
+        if(!r.preview)r.preview=plain.slice(0,2500);
+        inspectText(r,plain,"Office text");
+      }
     }
     r.facts.push(checked+" XML parts checked · "+total+" archive entries. No macros or embedded objects executed.");
     if(total>300)r.facts.push("Only the first 300 entries were indexed.");
@@ -211,6 +249,10 @@ const Evidence=(()=>{
     if(start.startsWith("%PDF-")){
       const text=binary(bytes.subarray(0,4000000));
       r.facts.push("PDF "+start.slice(5)+" · static marker inspection only. Encrypted and compressed objects may be missed.");
+      const pages=(text.match(/\/Type\s*\/Page\b/g)||[]).length;
+      r.facts.push(pages+" visible PDF page markers · compressed pages may be absent.");
+      r.preview=Array.from(text.matchAll(/\(([^()]{1,200})\)\s*Tj/g),m=>m[1]).join(" ").slice(0,2500);
+      if(/\/Type\s*\/Sig\b/.test(text))r.facts.push("PDF signature marker found. Validity unverified.");
       if(/\/(?:JavaScript|JS|Launch|OpenAction|AA)\b/.test(text))r.flags.push("PDF action marker present. Do not open without review.");
       if(/\/EmbeddedFile\b/.test(text))r.flags.push("Embedded file marker in PDF.");
       if(/\/Encrypt\b/.test(text))r.facts.push("PDF encryption marker · coverage incomplete.");
@@ -239,17 +281,28 @@ const Evidence=(()=>{
       if(!(b[0]===137&&b[1]===80||b[0]===255&&b[1]===216||binary(b).endsWith("WEBP")))throw Error();
       bitmap=await createImageBitmap(file);
       const w=bitmap.width,h=bitmap.height;
+      if(w*h>24000000)throw Error();
       r.facts.push(w+" × "+h+" pixels · "+file.size+" bytes · "+(file.type||"type undeclared"));
       const canvas=document.createElement("canvas"),scale=Math.min(1,1900/Math.max(w,h));
       canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
       const ctx=canvas.getContext("2d");
       ctx.fillStyle="white";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      if(ocr)Object.defineProperty(r,"imageView",{value:canvas});
       try{
         await reader("qr");
         const pix=ctx.getImageData(0,0,canvas.width,canvas.height);
-        const code=jsQR(pix.data,pix.width,pix.height);
-        r.facts.push(code?"QR decoded · payload withheld. Review extracted hosts.":"No QR decoded in this pass.");
-        if(code)extract(r,code.data,"QR code");
+        const codes=new Set();
+        for(let i=0;i<6;i++){
+          const code=jsQR(pix.data,pix.width,pix.height);
+          if(!code||codes.has(code.data))break;
+          codes.add(code.data);extract(r,code.data,"QR code "+(i+1));
+          const corners=Object.values(code.location).filter(p=>p&&Number.isFinite(p.x));
+          const xs=corners.map(p=>p.x),ys=corners.map(p=>p.y);
+          const x=Math.max(0,Math.floor(Math.min(...xs))),y=Math.max(0,Math.floor(Math.min(...ys)));
+          for(let row=y;row<Math.min(pix.height,Math.ceil(Math.max(...ys)));row++)
+            pix.data.fill(255,4*(row*pix.width+x),4*(row*pix.width+Math.min(pix.width,Math.ceil(Math.max(...xs)))));
+        }
+        r.facts.push(codes.size?codes.size+" QR codes decoded · payloads withheld.":"No QR decoded in this pass.");
       }catch{r.facts.push("QR reader unavailable.");}
       if(!ocr)return;
       let worker,timer,closed=false;
@@ -260,8 +313,15 @@ const Evidence=(()=>{
           (async()=>{
             worker=await Tesseract.createWorker("eng",1,{workerPath:base+"/worker.min.js",workerBlobURL:false,corePath:base+"/tesseract-core-lstm.js",langPath:base,gzip:false,cacheMethod:"none",errorHandler:()=>{}});
             if(closed){worker.terminate();return;}
-            const {data}=await worker.recognize(canvas);
+            const {data}=await worker.recognize(canvas,{}, {text:true,blocks:true});
             if(closed)return;
+            r.ocrConfidence=data.confidence;
+            for(const block of data.blocks||[])for(const paragraph of block.paragraphs||[])for(const line of paragraph.lines||[]){
+              const b=line.bbox;
+              if(b){ctx.strokeStyle="#0065dc";ctx.lineWidth=2;ctx.strokeRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0);}
+            }
+            Insight.context(r,"",data.text);
+            if(/\b[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(data.text))r.facts.push("Contact address detected. Check the image before sharing.");
             r.preview=data.text.slice(0,3000);
             r.facts.push("OCR · "+data.text.length+" characters · "+data.confidence+"% recognition confidence. Check transcription manually.");
             extract(r,data.text,"Image text");
@@ -271,15 +331,64 @@ const Evidence=(()=>{
     }catch{r.facts.push("Image decoding unavailable. Use a valid PNG, JPEG or WebP.");}
     finally{bitmap?.close();}
   }
+  function signature(bytes){
+    const b=binary(bytes.subarray(0,12));
+    return b.startsWith("\x89PNG")?"png":b.startsWith("\xff\xd8\xff")?"jpeg":b.startsWith("GIF8")?"gif":b.startsWith("RIFF")&&b.endsWith("WEBP")?"webp":b.startsWith("%PDF")?"pdf":b.startsWith("PK")?"zip":b.startsWith("MZ")?"exe":b.startsWith("\xd0\xcf\x11\xe0")?"ole":"unknown";
+  }
+  function wrongExtension(name,format){
+    const aliases={zip:["docx","xlsx","pptx","docm","xlsm","pptm","jar"],jpeg:["jpg"],ole:["doc","xls","ppt"],exe:["dll","scr"]};
+    return format!=="unknown"&&![format,...aliases[format]||[]].includes(name.split(".").pop().toLowerCase());
+  }
+  function bulk(text){
+    if(text.length>2097152)throw Error("Bulk input exceeds 2 MiB.");
+    const lines=text.replace(/\r?\n$/,"").split(/\r?\n/);
+    const map=new Map(),r={facts:[],flags:[],events:[],indicators:[],edges:[]};
+    const stats={total:lines.length,processed:0,invalid:0,shortened:0,duplicates:0,skipped:0};
+    for(const line of lines){
+      if(stats.processed===10000||map.size>=5000)break;
+      stats.processed++;
+      const part={facts:[],flags:[],events:[],indicators:[]};
+      extract(part,line,"Row "+stats.processed);
+      if(!part.indicators.length)stats.invalid++;
+      if(line.length>4096||part.capped||part.facts.some(x=>/First 30/.test(x)))stats.shortened++;
+      for(const value of part.indicators){
+        const entry=map.get(value)||{value,first:stats.processed,count:0};
+        if(entry.count++)stats.duplicates++;
+        entry.last=stats.processed;
+        if(part.events[0]){
+          const at=part.events[0].split(" · ")[0];
+          if(!entry.start||at<entry.start)entry.start=at;
+          if(!entry.end||at>entry.end)entry.end=at;
+        }
+        map.set(value,entry);
+      }
+      if(r.events.length<100)r.events.push(...part.events);
+      if(r.flags.length<60)r.flags.push(...part.flags);
+    }
+    stats.skipped=stats.total-stats.processed;
+    stats.unique=map.size;
+    r.bulk=stats;r.records=[...map.values()].sort((a,b)=>b.count-a.count);
+    r.indicators=r.records.map(x=>x.value);
+    r.edges=r.records.slice(0,80).map(x=>["Row "+x.first,x.value]);
+    r.facts.push(stats.processed+" of "+stats.total+" rows processed · "+stats.invalid+" without indicators · "+stats.shortened+" shortened · "+stats.skipped+" skipped.",
+      stats.unique+" unique indicators · "+stats.duplicates+" repeat rows. Counts are per row. Graph shows first 80, timeline first 100 dates. Export for full inventory.");
+    return r;
+  }
   function extract(r,text,source){
     const lines=text.slice(0,500000).split(/\r?\n/,1000);
     for(const [index,line] of lines.entries()){
-      if(r.indicators.length>=40)break;
+      if(r.indicators.length>=80){r.capped=true;break;}
       const label=source==="Row"?source+" "+(index+1):source;
       const cleaned=line.slice(0,4096).replaceAll("[.]",".");
       inspectText(r,cleaned,label);
       const tokens=cleaned.replace(/h(?:xx|tt)ps?:\/\/[^\s,"<>]+/gi," ").split(/[\s,;"'<>()[\]{}=|]+/,200);
+      if(tokens.length>=200)r.capped=true;
       for(let token of tokens){
+        if(/\.(pdf|txt|png|gif|jpe?g|webp|js|exe|log|csv|zip|eml|docx?|xlsx?|pptx?|json|html?|xml|bat|ps1|dll|msi|rar|gz|md|mp[34]|svg|py|bin|dat)$/i.test(token))continue;
+        if((token.match(/:/g)||[]).length>=2){
+          try{add(r,Insight.address(token).indicators[0],label);}catch{/* not a bare address */}
+          continue;
+        }
         token=token.split("@").pop().split(":")[0].toLowerCase();
         if(/^[0-9a-f]{64}$/.test(token)||/^\d{1,3}(\.\d{1,3}){3}$/.test(token)&&token.split(".").every(n=>+n<256)||
            /^(?:[a-z0-9-]{1,63}\.)+[a-z]{2,24}$/.test(token))add(r,token,label);
@@ -294,13 +403,12 @@ const Evidence=(()=>{
     let r;
     if(k===7){
       if(file&&file.size>2097152)throw Error("Export up to 2 MiB as CSV or text.");
-      r={facts:["First 1,000 lines, 500,000 characters and 40 unique indicators at most. Verify extracted values before sharing."],flags:[],indicators:[],events:[]};
-      extract(r,file?await file.text():raw,"Row");
+      r=bulk(file?await file.text():raw);
       if(!r.indicators.length)throw Error("No IPv4, host, URL or SHA-256 found. Export spreadsheets as CSV.");
     }else if(k===3)r=file?await message(binary(new Uint8Array(await file.arrayBuffer())),true):await message(raw);
     else if(k<3){
-      r=Triage.link(raw);
-      if(k===0)r={indicators:r.indicators,flags:[],facts:["IPv4 address · check network registration and reputation separately."]};
+      r=k===0?Insight.address(raw):Triage.link(raw);
+      if(k>0)Insight.linkDetails(r,raw);
       if(k===2){
         const u=new URL(raw.includes("://")?raw:"https://"+raw);
         for(let value of Array.from(u.searchParams.values()).slice(0,25)){
@@ -314,9 +422,15 @@ const Evidence=(()=>{
     }else{
       r=await Triage.file(file,raw);
       if(file){
-        const b=binary(new Uint8Array(await file.slice(0,12).arrayBuffer()));
-        const type=b.startsWith("\x89PNG\r\n\x1a\n")?"png":b.startsWith("\xff\xd8\xff")?"jpeg":b.startsWith("GIF8")?"gif":b.startsWith("RIFF")&&b.endsWith("WEBP")?"webp":b.startsWith("%PDF")?"pdf":b.startsWith("PK")?"zip":b.startsWith("MZ")?"exe":"unknown";
-        r.facts.push("Signature · "+type);
+        const bytes=new Uint8Array(await file.arrayBuffer()),type=signature(bytes);
+        const hex=a=>Array.from(a,b=>b.toString(16).padStart(2,"0")).join("");
+        const modified=Number.isFinite(file.lastModified)?new Date(file.lastModified).toISOString():"Unknown";
+        r.identity={name:file.name.slice(0,180),bytes:file.size,modified,declared:file.type||"Unspecified",format:type,sha256:r.indicators[0],
+          sha1:hex(new Uint8Array(await crypto.subtle.digest("SHA-1",bytes))),md5:hex(legacyMD5(bytes))};
+        r.facts.push("Signature · "+type,"SHA-1 and MD5 are legacy identifiers only.");
+        if(wrongExtension(file.name,type))r.flags.push("Filename extension differs from file signature.");
+        if(type==="unknown")r.facts.push("Unknown format. Static coverage incomplete.");
+        if(/\.(txt|csv|log|html?|xml|js|ps1)$/i.test(file.name))inspectText(r,decoder.decode(bytes.subarray(0,500000)),"File text");
         if(k===5||["png","jpeg","webp"].includes(type)){
           if(type==="unknown"||!file.name.toLowerCase().replace(/\.jpg$/,".jpeg").endsWith("."+type))r.flags.push("Unknown or mismatched image signature.");
           if(["png","jpeg","webp"].includes(type))await image(r,file,k===5);
@@ -328,14 +442,18 @@ const Evidence=(()=>{
     if(expected){
       if(!/^(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}$/i.test(expected))throw Error("Use a domain like company.com in Expected domain.");
       const d=expected.toLowerCase();
+      const sender=r.mailDomains?.[0];
+      if(sender&&sender!==d&&!sender.endsWith("."+d))r.flags.push("Possible impersonation. Sender does not match the expected organization.");
       for(const x of r.indicators.filter(x=>/[a-z]$/i.test(x)&&x.includes("."))){
         if(x===d||x.endsWith("."+d))r.facts.push(x+" matches the expected domain boundary.");
-        else r.flags.push(x+" is outside the expected domain. Check whether a third party is authorized.");
+        else r.facts.push(x+" is outside the expected domain. Check whether a third party is authorized.");
       }
     }
     r.flags=[...new Set(r.flags)].slice(0,60);
     r.facts=[...new Set(r.facts)].slice(0,120);
     if(k===3)assessMail(r);
+    r.expected=expected||"";
+    r.outcome=Insight.outcome(r,k);
     r.time=new Date().toISOString();
     return r;
   }

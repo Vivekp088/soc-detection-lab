@@ -21,11 +21,12 @@ function fileMode(file,fallback){
 }
 function prepareStudio(k){
   const r=item,values=r.indicators.filter(publicKind);
-  const optIn=k===7||(k===3&&$("blob").files.length)||$("samplePreview").firstChild;
+  const optIn=k>=3&&k!==4||r.fromFile||r.edges?.length||$("samplePreview").firstChild;
   r.picks=new Set(values.slice(0,optIn?0:3));
   r.note="";
   const box=$("picks");
-  if(values.length>1||!r.picks.size&&values.length){
+  if(k===7){box.append(node("p","Choose up to five public values in Indicators. Nothing is preselected."));}
+  else if(values.length>1||!r.picks.size&&values.length){
     box.append(node("strong","Select up to five public indicators"));
     for(const x of values){
       const label=node("label",x),input=node("input","");
@@ -39,7 +40,7 @@ function prepareStudio(k){
     }
   }
   const relations=$("relations");
-  if(r.preview){
+  if(r.preview&&k===5){
     const preview=node("details","");
     preview.append(node("summary","Review OCR transcript · local only"),node("code",r.preview));
     relations.append(preview);
@@ -54,7 +55,8 @@ function prepareStudio(k){
     }
     relations.append(panel);
   }
-  const related=saved.filter(s=>s.data?.indicators.some(x=>r.indicators.includes(x)));
+  const valuesSet=new Set(r.indicators);
+  const related=saved.filter(s=>s.data?.indicators.some(x=>valuesSet.has(x)));
   if(related.length)relations.append(action(related.length+" related cases →",()=>{
     $("historySearch").value=related[0].data.indicators.find(x=>r.indicators.includes(x));
     $("favorites").checked=false;drawSaved();location.hash="reportsView";
@@ -64,21 +66,12 @@ function prepareStudio(k){
   tools.append(label,action("Copy defanged",async()=>{
     try{await navigator.clipboard.writeText(r.indicators.map(x=>x.replaceAll(".","[.]")).join("\n"));$("checkNote").textContent="Indicators copied.";}
     catch{$("checkNote").textContent="Clipboard unavailable. Use the export options.";}
-  }),action("JSON",()=>{if(checkedSummary())download("evidence.json",JSON.stringify(structuredReport(),null,2));}),
-  action("CSV",()=>{if(checkedSummary())download("evidence.csv",csvReport());}),
-  action("Print / PDF",()=>{
-    const summary=checkedSummary();if(!summary)return;
-    const sheet=node("article","","printSheet");
-    sheet.append(node("h1","Investigation · "+$("kind").value),node("p",item.time),node("pre",summary));
-    document.body.append(sheet);window.print();sheet.remove();
-  }),action("Draft KB",()=>{
-    const summary=checkedSummary();if(!summary)return;
-    edit(-1,[$("kind").value+" review","",r.indicators.join(", "),summary.slice(0,3000),r.note||$("guide").innerText,"Verify against approved records before taking action.",r.time]);location.hash="kb";
   }));
 }
 function structuredReport(){
-  const {time,indicators,facts,flags,edges,events,note}=item;
-  return {time,mail:item.mail,type:$("kind").value,assessment:$("assessment").textContent,indicators,facts,flags,edges,events,note,
+  const {time,indicators,facts,flags,edges,events,note,outcome,mail,identity,records,bulk,entries,expected,destination,audit,done,uid}=item;
+  return {time,type:$("kind").value,assessment:$("assessment").innerText||$("assessment").textContent,
+    indicators,facts,flags,edges,events,note,outcome,mail,identity,records,bulk,entries,expected,destination,audit,done,uid,
     checks:targets().filter(t=>liveData.has(t.key)).map(t=>({indicator:t.value,...liveData.get(t.key)})),imports:[...snapshots.values()]};
 }
 function csvReport(){
@@ -91,36 +84,11 @@ function csvReport(){
     const s=String(v??"");return '"'+(/^\s*[=+@-]|^[\t\r\n]/.test(s)?"'":"")+s.replaceAll('"','""')+'"';
   }).join(",")).join("\r\n");
 }
-function drawRegion(rows,box){
-  const countries=rows.filter(x=>x.country);
-  if(!countries.length)return;
-  const panel=node("details","");panel.open=true;
-  panel.append(node("summary","IP geography · approximate network location"));
-  const detail=node("p","Choose a location to see source attribution.");
-  const map=node("canvas","");map.width=540;map.height=270;
-  const ctx=map.getContext("2d");
-  function plot(country){
-    ctx.fillStyle="#0d2442";ctx.fillRect(0,0,540,270);ctx.strokeStyle="#284766";
-    for(let i=0;i<=540;i+=45){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,270);ctx.moveTo(0,i);ctx.lineTo(540,i);ctx.stroke();}
-    ctx.fillStyle="#476786";
-    for(const shape of [[10,35,100,12,207,45,152,79,140,110,112,120,86,83,52,61],[135,113,208,144,160,221,148,162],[242,91,302,82,342,138,304,189,284,146,233,126],[257,79,277,43,422,23,529,43,471,81,426,123,391,97,361,123,326,81],[438,163,478,148,505,188,459,199]]){
-      ctx.beginPath();for(let j=0;j<shape.length;j+=2)ctx.lineTo(shape[j],shape[j+1]);ctx.fill();
-    }
-    for(const row of countries.filter(c=>Number.isFinite(c.lat)&&Number.isFinite(c.lon))){
-      ctx.fillStyle=row.country===country?"#ffe28d":"#76efff";ctx.beginPath();ctx.arc((row.lon+180)*1.5,(90-row.lat)*1.5,6,0,Math.PI*2);ctx.fill();
-    }
-  }
-  if(countries.some(c=>Number.isFinite(c.lat))){plot("");panel.append(map,node("small","Schematic map · rounded provider coordinates only"));}
-  for(const code of new Set(countries.map(r=>r.country)))panel.append(action(code,()=>{
-    plot(code);detail.textContent=countries.filter(c=>c.country===code).map(c=>c.name+" · "+c.detail).join(" / ");
-  }));
-  panel.append(detail);box.append(panel);
-}
 function studioReport(rows,title){
   const k=$("kind").selectedIndex;
   $("guide").textContent=k===3?"Verify requests through a known number. Compare From, Reply-To and the receiving gateway’s authentication results.":k>=4&&k<=6?"Keep the original closed. Confirm the sender and compare the digest against an approved copy.":k===7?"Compare repeated indicators with the event times and affected devices.":"Read the destination from the right. Use a trusted bookmark to verify a request. IP ownership alone cannot identify a sender.";
   const box=$("chronology");box.replaceChildren();
-  drawRegion(rows,box);
+  for(const row of rows.filter(x=>x.country))box.append(node("p",row.name+" · "+row.country+" · network region only"));
   const times=[...(item.events||[]),item.time+" · Local review",
     ...rows.filter(s=>s.checked).map(s=>s.checked+" · "+s.name+" · "+s.status),
     ...[...snapshots.values()].map(s=>s.checked+" · Imported "+s.sources[0].name)];
@@ -133,7 +101,7 @@ function studioReport(rows,title){
 let baseline;
 function historyTools(card,record){
   card.append(action(record.star?"Remove bookmark":"Bookmark",()=>{
-    record.star=!record.star;write("incidents",saved);drawSaved();
+    record.star=!record.star;Workbench.persist(saved);drawSaved();
   }),action("Compare",()=>{
     if(!baseline){baseline=record;$("comparison").textContent="Selected "+record.id+". Choose Compare on another investigation.";return;}
     const first=baseline;baseline=null;
@@ -144,7 +112,7 @@ function historyTools(card,record){
   card.append(action("Delete saved case",()=>{
     if(!confirm("Delete this investigation from this browser?"))return;
     const rest=saved.filter(s=>s!==record);
-    if(!write("incidents",rest))return;
+    if(!Workbench.persist(rest))return;
     saved.splice(0,saved.length,...rest);baseline=null;$("comparison").replaceChildren();drawSaved();
   }));
   if(record.data?.indicators.length)card.append(action("Review indicators again",()=>{
