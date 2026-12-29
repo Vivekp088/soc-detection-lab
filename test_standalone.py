@@ -1,0 +1,21 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from standalone import build
+
+
+class StandaloneTests(unittest.TestCase):
+    def test_navigation_and_no_overwrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "public"
+            build(root)
+            self.assertEqual((root / "index.html").read_bytes(), (root / "desk.html").read_bytes())
+            self.assertIn('href="lessons.html"', (root / "index.html").read_text(encoding="utf-8"))
+            self.assertIn('href="desk.html"', (root / "lessons.html").read_text(encoding="utf-8"))
+            datasets = (root / "datasets.html").read_text(encoding="utf-8")
+            for sample in ("starter", "practice", "large"):
+                self.assertIn('href="workspace.html?sample=' + sample + '"', datasets)
+            self.assertFalse(list(root.rglob("*.py")))
+            with self.assertRaises(FileExistsError):
+                build(root)

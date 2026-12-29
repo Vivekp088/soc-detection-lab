@@ -1,6 +1,5 @@
 """Optional analyst-side lookup. No scanning, file submission or URL visits."""
 import datetime
-import getpass
 import ipaddress
 import json
 import os
@@ -101,7 +100,9 @@ def collect(value, credentials):
 def main():
     if not sys.stdin.isatty():
         sys.exit("Run interactively. No lookup sent.")
-    value = getpass.getpass("Public host, IPv4 or SHA-256 (hidden): ").strip().lower()
+    print("Public indicator only. It will appear in the report. Never enter keys or URLs.",
+          file=sys.stderr)
+    value = input("Public host, IPv4 or SHA-256: ").strip().lower()
     try:
         kind = classify(value)
     except ValueError as error:
@@ -116,7 +117,14 @@ def main():
           ". Confirm it is public, authorized and within your plan. Type SHARE:", file=sys.stderr)
     if input() != "SHARE":
         sys.exit("Cancelled.")
-    print(json.dumps(collect(value, keys), indent=2))
+    report = collect(value, keys)
+    try:
+        fd = os.open("report.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        sys.exit("Move your existing report.json first. No file overwritten.")
+    with os.fdopen(fd, "w", encoding="utf-8") as output:
+        json.dump(report, output, indent=2)
+    print("Saved report.json in the working directory.", file=sys.stderr)
 
 
 if __name__ == "__main__":

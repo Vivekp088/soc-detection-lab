@@ -22,9 +22,9 @@ credentials or event stores. For development serve `site/` on loopback and open
 
 ## Optional private reputation checks
 
-The static page has no network permission for fetch requests. Run `python reputation.py > report.json`
+The static page has no network permission for fetch requests. Run `python reputation.py`
 in a private terminal outside the served directory, with credentials already available
-in the local environment. Use a new output filename for each report. Never commit reports.
+in the local environment. Move the generated report.json before another lookup. Never commit reports.
 The prompt accepts a single public domain, public IPv4 or SHA-256, never a full URL,
 email address or file. Review each indicator for sensitive information **before** entry.
 A hash or host can disclose activity. Type SHARE only if authorized and provider terms and

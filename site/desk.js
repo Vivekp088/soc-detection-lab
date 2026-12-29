@@ -18,6 +18,7 @@ function summary() {
     (item ? " / "+kind+" · "+reports.size+" reputation reports" : " / No indicator attached");
 }
 function choose(index) {
+  if (selected && selected===events.alerts[index]) return;
   selected = events.alerts[index];
   resetNotes();
   Array.from(el("queue").children).forEach((node,i)=>node.setAttribute("aria-pressed",String(i===index)));
