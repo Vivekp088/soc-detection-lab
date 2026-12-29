@@ -56,7 +56,7 @@ function prepareStudio(k){
     relations.append(panel);
   }
   const valuesSet=new Set(r.indicators);
-  const related=saved.filter(s=>s.data?.indicators.some(x=>valuesSet.has(x)));
+  const related=saved.filter(s=>!!s.practice===!!r.training&&s.data?.indicators.some(x=>valuesSet.has(x)));
   if(related.length)relations.append(action(related.length+" related cases →",()=>{
     $("historySearch").value=related[0].data.indicators.find(x=>r.indicators.includes(x));
     $("favorites").checked=false;drawSaved();location.hash="reportsView";
@@ -105,6 +105,7 @@ function historyTools(card,record){
   card.append(action(record.star?"Remove bookmark":"Bookmark",()=>{
     record.star=!record.star;Workbench.persist(saved);drawSaved();
   }),action("Compare",()=>{
+    if(baseline&&!!baseline.practice!==!!record.practice){$("comparison").textContent="Compare two personal cases or two practice cases.";return;}
     if(!baseline){baseline=record;$("comparison").textContent="Selected "+record.id+". Choose Compare on another investigation.";return;}
     const first=baseline;baseline=null;
     const previous=new Set(first.summary.split("\n")),next=new Set(record.summary.split("\n"));
@@ -115,11 +116,11 @@ function historyTools(card,record){
     if(!confirm("Delete this investigation from this browser?"))return;
     const rest=saved.filter(s=>s!==record);
     if(!Workbench.persist(rest))return;
-    saved.splice(0,saved.length,...rest);baseline=null;$("comparison").replaceChildren();drawSaved();
+    saved.splice(0,saved.length,...rest);Workbench.setTarget(null);Workbench.caseList.replaceChildren();Workbench.privacy();baseline=null;$("comparison").replaceChildren();drawSaved();
   }));
   if(record.data?.indicators.length)card.append(action("Review indicators again",()=>{
-    $("kind").selectedIndex=7;resetInput();$("trustedDomain").value="";
-    $("raw").value=record.data.indicators.join("\n");location.hash="investigate";analyze(null,false);
+    Workbench.setTarget(null);$("kind").selectedIndex=7;resetInput();$("trustedDomain").value="";
+    $("raw").value=record.data.indicators.join("\n");location.hash="investigate";analyze(null,false,!!record.practice);
   }));
 }
 async function measureRules(){

@@ -55,3 +55,20 @@ test("local file identifiers match known values",async()=>{
   assert.match(JSON.stringify(r),/900150983cd24fb0d6963f7d28e17f72/);
   assert.match(JSON.stringify(r),/a9993e364706816aba3e25717850c26c9cd0d89d/);
 });
+
+test("bulk coverage, duplicates and time ordering",async()=>{
+  const r=await inspect(7,"2026-01-02T01:00:00.123Z,8.8.8.8,8.8.8.8\n2026-01-02T01:00:00Z,8.8.8.8\nmissing");
+  assert.equal(r.records[0].count,2);
+  assert.equal(r.records[0].start,"2026-01-02T01:00:00Z");
+  assert.equal(r.bulk.invalid,1);
+  const many=await inspect(7,Array.from({length:5010},(_,i)=>"h"+i+".example").join("\n"));
+  assert.equal(many.records.length,5000);
+  assert.equal(many.bulk.skipped,10);
+});
+test("scope and domain boundaries",async()=>{
+  for(const [host,expected] of [["mail.unit.co.uk","unit.co.uk"],["sub.user.github.io","user.github.io"],["a.city.kawasaki.jp","city.kawasaki.jp"]])
+    assert.equal((await inspect(1,host)).destination.domain,expected);
+  assert.match((await inspect(0,"2001:db8::1")).facts[0],/Documentation/);
+  assert.equal(vm.runInContext('publicKind("payroll.txt")',context),"");
+  assert.equal(vm.runInContext('publicKind("192.168.0.1")',context),"");
+});

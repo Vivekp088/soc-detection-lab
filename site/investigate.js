@@ -80,7 +80,7 @@ window.Workbench=(()=>{
   }
   function inventory(){
     const data=item.records||item.indicators.map(value=>({value}));
-    const search=node("input","");search.type="search";search.placeholder="Filter indicators";
+    const search=node("input","");search.type="search";search.setAttribute("aria-label","Filter indicators");search.placeholder="Filter indicators";
     const list=node("div",""),stamp=node("span","");
     let offset=0;
     const back=action("Previous",()=>{offset-=20;paint();}),next=action("Next",()=>{offset+=20;paint();});
@@ -119,7 +119,7 @@ window.Workbench=(()=>{
       table.replaceChildren();flow.replaceChildren();
       const tr=node("tr","");tr.append(node("th","Source"),node("th","Indicator"));table.append(tr);
       const focus=x=>{
-        const related=saved.filter(s=>s.data?.indicators.includes(x)).map(s=>s.id);
+        const related=saved.filter(s=>!!s.practice===!!item.training&&s.data?.indicators.includes(x)).map(s=>s.id);
         selected.textContent=defang(x)+" · "+edges.filter(e=>e[1]===x).map(e=>e[0]).join(", ")+" · Related cases: "+(related.join(", ")||"None");
       };
       for(const [source,x] of shown){
@@ -189,7 +189,7 @@ window.Workbench=(()=>{
   const caseList=node("div","");
   function persist(records){
     const durable=records.filter(r=>!r.temporary);
-    if(!durable.length){try{localStorage.removeItem("soc.v4.incidents");return true;}catch{return false;}}
+    if(!durable.length){try{localStorage.removeItem("soc.v4.incidents");return true;}catch{$("notice").textContent="Storage unavailable. Saved records may remain on this device.";return false;}}
     return write("incidents",durable);
   }
   function describe(record){
@@ -279,8 +279,9 @@ window.Workbench=(()=>{
     const o=r.outcome;
     if(!o)return redacted?"Legacy record · identifiers omitted":JSON.stringify(r);
     const sections=[];
+    const hold=r.checks.some(c=>["Flagged","Zero address","Filter signal"].includes(c.status))||r.imports.some(i=>i.sources.some(s=>s.status==="flagged"));
     function section(label,content){sections.push([label,...content].join("\n"));}
-    section("INVESTIGATION   /   "+r.type,[r.time,o.risk+" · "+o.confidence+" confidence · "+o.coverage+" coverage",
+    section("INVESTIGATION   /   "+r.type,[r.time,(hold?"Hold for review · local risk "+o.risk:o.risk)+" · "+o.confidence+" confidence · "+o.coverage+" coverage",
       redacted?"Local warnings: "+r.flags.length:o.category,
       "Public checks: "+r.checks.length+" · flagged: "+r.checks.filter(c=>["Flagged","Zero address","Filter signal"].includes(c.status)).length+" · unsigned imports: "+r.imports.length]);
     if(r.mail)section("EMAIL TRIAGE",["Local rule points: "+r.mail.score+"/100 · "+r.mail.verdict,...r.mail.reasons.map(x=>"+"+x.points+" "+x.label)]);
@@ -364,7 +365,7 @@ window.Workbench=(()=>{
   function expire(){
     const keep=saved.filter(x=>!x.expires||x.expires>Date.now());
     if(keep.length!==saved.length){
-      saved.splice(0,saved.length,...keep);w.persist(saved);baseline=null;$("comparison").replaceChildren();w.setTarget(null);drawSaved();w.privacy();
+      saved.splice(0,saved.length,...keep);w.persist(saved);baseline=null;$("comparison").replaceChildren();w.setTarget(null);w.caseList.replaceChildren();drawSaved();w.privacy();
     }
   }
   setInterval(expire,60000);

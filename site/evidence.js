@@ -352,13 +352,16 @@ const Evidence=(()=>{
       if(!part.indicators.length)stats.invalid++;
       if(line.length>4096||part.capped||part.facts.some(x=>/First 30/.test(x)))stats.shortened++;
       for(const value of part.indicators){
+        if(map.size>=5000&&!map.has(value)){
+          stats.shortened++;break;
+        }
         const entry=map.get(value)||{value,first:stats.processed,count:0};
         if(entry.count++)stats.duplicates++;
         entry.last=stats.processed;
         if(part.events[0]){
           const at=part.events[0].split(" · ")[0];
-          if(!entry.start||at<entry.start)entry.start=at;
-          if(!entry.end||at>entry.end)entry.end=at;
+          if(!entry.start||Date.parse(at)<Date.parse(entry.start))entry.start=at;
+          if(!entry.end||Date.parse(at)>Date.parse(entry.end))entry.end=at;
         }
         map.set(value,entry);
       }
@@ -404,7 +407,7 @@ const Evidence=(()=>{
     if(k===7){
       if(file&&file.size>2097152)throw Error("Export up to 2 MiB as CSV or text.");
       r=bulk(file?await file.text():raw);
-      if(!r.indicators.length)throw Error("No IPv4, host, URL or SHA-256 found. Export spreadsheets as CSV.");
+      if(!r.indicators.length)r.flags.push("No supported indicators found. Check the format or export spreadsheets as CSV.");
     }else if(k===3)r=file?await message(binary(new Uint8Array(await file.arrayBuffer())),true):await message(raw);
     else if(k<3){
       r=k===0?Insight.address(raw):Triage.link(raw);
