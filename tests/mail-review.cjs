@@ -1,0 +1,47 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { File } = require("node:buffer");
+const { webcrypto } = require("node:crypto");
+const context = vm.createContext({File,crypto:webcrypto,TextEncoder,TextDecoder,URL,atob});
+for(const name of ["triage","public-indicator","evidence"]){
+  vm.runInContext(fs.readFileSync(path.join(__dirname,"../site",name+".js"),"utf8"),context);
+}
+const inspect=vm.runInContext("Evidence.inspect",context);
+const review=msg=>inspect(3,"",new File([msg],"sample.eml"));
+test("reported results and limited evidence do not prove safety",async()=>{
+  const {mail}=await review("From: a@example.org\nAuthentication-Results: mx;\n spf=pass; dkim=pass; dmarc=pass\n\nHello");
+  assert.equal(mail.score,0);
+  assert.equal(mail.auth.length,3);
+  assert.doesNotMatch(mail.verdict,/safe/i);
+  assert.equal((await review("Urgent payment required")).mail.limited,true);
+});
+test("Gmail multipart, disguised link, hash and score cap",async()=>{
+  const result=await review([
+    "From: HR <a@example.org>","Reply-To: b@example.net","Authentication-Results: mx; dmarc=fail",
+    "Content-Type: multipart/mixed; boundary=demo","","--demo","Content-Type: text/html","",
+    '<a href="https://other.example/private?secret=123">https://company.example</a>',
+    "Urgent payment required","--demo","Content-Type: application/octet-stream",
+    "Content-Disposition: attachment; filename=invoice.pdf.exe","Content-Transfer-Encoding: base64","","YWJj","--demo--"
+  ].join("\r\n"));
+  assert.equal(result.mail.score,100);
+  assert.equal(result.mail.limited,false);
+  assert.equal(result.mail.attachments[0].sha256,"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  assert.match(result.mail.verdict,/High risk/);
+  assert.doesNotMatch(JSON.stringify(result),/secret=123/);
+});
+test("repeated signals score once, malformed parts remain incomplete",async()=>{
+  const repeated=await review("From: a@example.org\n\n"+"http://example.org ".repeat(5));
+  assert.equal(repeated.mail.score,10);
+  const broken=await review("From: a@example.org\nContent-Transfer-Encoding: base64\n\n%");
+  assert.equal(broken.mail.limited,true);
+  await assert.rejects(inspect(3,"",{size:8388609}),/8 MiB/);
+});
+test("text input extracts links without retaining body",async()=>{
+  const result=await inspect(3,"",new File(["Urgent payment https://example.net/private"],"mail.txt"));
+  assert.equal(result.mail.score,20);
+  assert.ok(result.indicators.includes("example.net"));
+  assert.doesNotMatch(JSON.stringify(result),/\/private/);
+});

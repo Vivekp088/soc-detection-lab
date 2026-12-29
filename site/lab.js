@@ -4,6 +4,10 @@ let timer;
 function route(){
   clearInterval(timer);
   $("play").textContent="Play timeline";
+  if(location.hash==="#email"){
+    if($("kind").selectedIndex!==3){$("kind").selectedIndex=3;resetInput();}
+    window.history.replaceState(null,"","#investigate");
+  }
   const page=panels.find(p=>"#"+p.id===location.hash)||(location.hash==="#inbox"?$("queue"):$("overview"));
   document.title=page.querySelector("h1").textContent+" · SOC Detection & Response Lab";
   for(const p of panels) p.hidden=p!==page;
@@ -93,7 +97,7 @@ function coverage(){
   }
 }
 function clearResults(){
-  for(const key of ["guide","relations","chronology","handoff","picks","samplePreview"])$(key).replaceChildren();
+  for(const key of ["mailReview","guide","relations","chronology","handoff","picks","samplePreview"])$(key).replaceChildren();
   clearTimeout(checkTimer);activeRequest?.abort();activeRequest=null;
   $("lookup").disabled=true;
   liveData.clear();settings();$("checkNote").textContent="";
@@ -108,20 +112,43 @@ function clearResults(){
 function resetInput(){
   clearResults();
   $("blob").value=$("raw").value="";
+  updateFileHint();
+}
+function updateFileHint(){
+  $("fileHint").textContent=$("kind").selectedIndex===3?"Drop or choose an email · .eml or .txt · 8 MiB max":"Drop or choose a local file · 25 MiB max";
   $("upload").hidden=$("kind").selectedIndex<3;
   $("hint").textContent=["IPv4 address","Domain name","Full URL","Plain email including headers","Or SHA-256 digest","Or SHA-256 digest","Choose a document above or paste a hash","Paste a list, CSV or log lines"][$("kind").selectedIndex];
 }
 $("raw").oninput=e=>{
   clearResults();
-  $("blob").value="";if(e.inputType==="insertFromPaste")checkTimer=setTimeout(()=>$("kind").selectedIndex===7?analyze(null):acceptText($("raw").value),30);
+  $("blob").value="";if(e.inputType==="insertFromPaste")checkTimer=setTimeout(()=>[3,7].includes($("kind").selectedIndex)?analyze(null):acceptText($("raw").value),30);
 };
 $("blob").onchange=()=>{
   $("raw").value="";
-  if($("blob").files[0]){const f=$("blob").files[0];$("kind").selectedIndex=fileMode(f,$("kind").selectedIndex);analyze(null,true);}
+  if($("blob").files[0]){const f=$("blob").files[0];$("kind").selectedIndex=fileMode(f,$("kind").selectedIndex<3?4:$("kind").selectedIndex);updateFileHint();analyze(null,true);}
   else clearResults();
 };
 $("kind").onchange=$("clear").onclick=resetInput;
+function renderMail(m){
+  const panel=$("mailReview");
+  panel.replaceChildren();
+  if(!m)return;
+  const meter=node("meter","");
+  meter.max=100;meter.value=m.score;meter.low=20;meter.high=50;meter.optimum=0;
+  meter.setAttribute("aria-label","Local risk score");
+  panel.append(node("small","Email triage · local rules"),node("h3",m.score+" / 100 · "+m.verdict),meter,
+    node("p","Points reflect warning signs, capped at 100. Even zero points cannot establish safety."));
+  if(m.limited)panel.append(node("strong","Incomplete inspection","warning"));
+  for(const x of m.reasons)panel.append(node("div","+"+x.points+"　"+x.label,"reason"));
+  const auth=node("div","","authRow");
+  for(const line of m.auth)auth.append(node("span",line.replace(" (reported)","")));
+  panel.append(auth,node("p","Reported by message headers. Confirm with your receiving mail service."));
+  for(const a of m.attachments)panel.append(node("strong",a.risk+" · "+a.name),node("code","SHA-256 · "+a.sha256));
+  panel.append(node("h3","Next steps"));
+  for(const step of m.steps)panel.append(node("p",step));
+}
 function summarize(){
+  renderMail(item.mail);
   const rows=item.indicators.map(indicator=>({indicator,sources:[...snapshots.values()].filter(r=>r.indicator===indicator).flatMap(r=>r.sources)}));
   const flags=rows.flatMap(r=>r.sources.filter(s=>s.status==="flagged").map(s=>s.name));
   const conflict=rows.some(r=>r.sources.some(s=>s.status==="flagged")&&r.sources.some(s=>s.status==="no flags"));
@@ -561,7 +588,7 @@ async function lookupPublic(){
   activeRequest=null;settings();showChecks();
 }
 function recordSummary(){
-  return [$("assessment").innerText,...item.flags,...item.facts,...item.indicators,...(item.events||[]),...Array.from(liveData,([key,r])=>[key.split("|")[0],r.name,r.status,r.detail,r.checked].join(" · ")),item.note||"",
+  return [...(item.mail?[$("mailReview").innerText]:[]),$("assessment").innerText,...item.flags,...item.facts,...item.indicators,...(item.events||[]),...Array.from(liveData,([key,r])=>[key.split("|")[0],r.name,r.status,r.detail,r.checked].join(" · ")),item.note||"",
     ...[...snapshots.values()].map(r=>Triage.combine(item,r).facts.join(" · "))].join("\n");
 }
 function checkedSummary(){
@@ -625,6 +652,26 @@ $("paste").onkeydown=e=>{
   if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();acceptText($("paste").value);}
 };
 $("go").onclick=()=>{if($("paste").value.trim())acceptText($("paste").value);else $("paste").focus();};
+for(const zone of [$("fast"),$("investigate")]){
+  zone.addEventListener("dragover",e=>{
+    if(!e.dataTransfer.types.includes("Files"))return;
+    e.preventDefault();zone.classList.add("dragActive");
+  });
+  zone.addEventListener("dragleave",e=>{
+    if(!zone.contains(e.relatedTarget))zone.classList.remove("dragActive");
+  });
+  zone.addEventListener("drop",e=>{
+    zone.classList.remove("dragActive");
+    if(!e.dataTransfer.files.length)return;
+    e.preventDefault();
+    if(e.dataTransfer.files.length!==1){
+      $("notice").textContent="Choose one file at a time.";return;
+    }
+    const input=zone.id==="fast"?$("quickFile"):$("blob");
+    input.files=e.dataTransfer.files;
+    input.onchange();
+  });
+}
 $("choose").onclick=()=>$("quickFile").click();
 $("quickFile").onchange=()=>{
   const file=$("quickFile").files[0];

@@ -31,6 +31,7 @@
 <a href="#overview">Dashboard</a>
 <a href="#queue">Incident queue</a>
 <a href="#investigate">Investigate</a>
+<a href="#email">Email triage · Gmail / EML</a>
 <a href="#logs">Log lab · CSV</a>
 <a href="#reportsView">Reports &amp; handoff</a>
 <a href="#kb">Knowledge base</a><a href="#integrations">Settings · Integrations</a></div>
@@ -101,6 +102,7 @@
 <div class="line"><label for="paste">Check an indicator</label><a class="textLink" href="#investigate">Examples &amp; results →</a></div>
 <div class="fastRow"><textarea id="paste" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a link, IPv4, domain, email or SHA-256"></textarea>
 <button class="primary" id="go">Check now</button><button id="choose">Choose file</button><input type="file" id="quickFile" hidden></div>
+<p>Drop a file here for local review, including Gmail .eml and email .txt files.</p>
 <p id="fastMode">Pastes and files are checked locally. Enable automatic public checks in Investigate.</p>
 </section>
 <div class="hero">
@@ -132,10 +134,10 @@
 <div class="split"><section>
 <label>Evidence type<select id="kind"><option>IP address</option><option>Website</option><option>URL</option><option>Email</option><option>File</option><option>Image</option><option>Document · PDF or Office</option><option>Bulk · logs or CSV</option></select></label>
 <label>Expected domain · optional, compared locally<input id="trustedDomain" spellcheck="false" placeholder="company.com"></label>
-<div id="samplePreview"></div><label id="upload" hidden>Local file up to 25 MiB<input id="blob" type="file"></label>
+<div id="samplePreview"></div><label id="upload" hidden><span id="fileHint">Drop or choose a local file · 25 MiB max</span><input id="blob" type="file"></label>
 <label><span id="hint">IPv4 address</span><textarea id="raw" rows="4" spellcheck="false"></textarea></label>
 <button id="run" class="primary">Analyze</button> <button id="example">Try example</button> <button id="clear">Clear</button>
-<p>Paste or choose a file to analyze locally. Files stay local. Image mode reads QR codes and English text. Email accepts .eml up to 8 MiB. Export spreadsheets as CSV. The submitted site is never visited.</p>
+<p>Paste or choose a file to analyze locally. Files stay local. Image mode reads QR codes and English text. For Gmail, open the message → More (⋮) → Download message. Use .eml or .txt up to 8 MiB. Export spreadsheets as CSV. The submitted site is never visited.</p>
 <div class="permission">
 <label><input type="checkbox" id="automatic" autocomplete="off"> Auto-check public indicators in this tab</label>
 <p>Applies to individual pasted or entered hosts, links, IPv4 addresses, hashes and single-indicator examples. Only a host, public IPv4 or SHA-256 goes to enabled providers. They may log it. Keep sensitive data local. Emails, files, images, documents, batches and extracted destinations require a separate check.</p>
@@ -151,6 +153,7 @@
 <details id="drill"><summary>Test the detection rules</summary><p>Run labeled examples locally or supply up to 200 CSV rows with two columns, label and URL. Use review or ordinary. No public checks.</p><label>Optional validation CSV<input id="validation" type="file" accept=".csv"></label><button id="measure">Run benchmark</button><div id="metrics" role="status"></div></details>
 </section>
 <section id="combined"><div class="line"><h2>Combined findings</h2><button id="mode" aria-pressed="false">Guided view</button></div>
+<div id="mailReview" aria-live="polite"></div>
 <div id="assessment" role="status"></div>
 <div id="guide"></div><div id="output">Choose a sample or enter an indicator.</div>
 <div id="relations"></div><div class="line"><h3>Provider checks</h3><button class="primary" id="lookup" disabled>Check public sources</button></div>

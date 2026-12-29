@@ -13,14 +13,16 @@ function exampleCanvas(){
   return canvas;
 }
 function fileMode(file,fallback){
-  if(/\.eml$/i.test(file.name))return 3;
+  if(/\.eml$/i.test(file.name)||file.type==="message/rfc822")return 3;
+  if(fallback!==7&&/\.txt$/i.test(file.name))return 3;
   if(/\.(csv|log)$/i.test(file.name))return 7;
   if(/\.(docx?|xlsx?|pptx?|pdf|docm|xlsm|pptm)$/i.test(file.name))return 6;
   return /^image\//.test(file.type)?5:fallback;
 }
 function prepareStudio(k){
   const r=item,values=r.indicators.filter(publicKind);
-  r.picks=new Set(values.slice(0,k===7||$("samplePreview").firstChild?0:3));
+  const optIn=k===7||(k===3&&$("blob").files.length)||$("samplePreview").firstChild;
+  r.picks=new Set(values.slice(0,optIn?0:3));
   r.note="";
   const box=$("picks");
   if(values.length>1||!r.picks.size&&values.length){
@@ -76,7 +78,7 @@ function prepareStudio(k){
 }
 function structuredReport(){
   const {time,indicators,facts,flags,edges,events,note}=item;
-  return {time,type:$("kind").value,assessment:$("assessment").textContent,indicators,facts,flags,edges,events,note,
+  return {time,mail:item.mail,type:$("kind").value,assessment:$("assessment").textContent,indicators,facts,flags,edges,events,note,
     checks:targets().filter(t=>liveData.has(t.key)).map(t=>({indicator:t.value,...liveData.get(t.key)})),imports:[...snapshots.values()]};
 }
 function csvReport(){

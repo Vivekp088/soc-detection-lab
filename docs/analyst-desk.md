@@ -116,3 +116,25 @@ decisions from these signals. No AI, live SIEM connection or YARA scan is enable
 Run `python -m unittest test_reputation` for offline provider tests. With the development
 site served on port 8765 and Playwright installed, run `node tests/desk.cjs`. CI also
 checks the desk on Firefox and WebKit and includes it in the accessibility sweep.
+
+## Email triage and navigation
+
+In the standalone build, open All tools → Email triage or use Review email.
+In Gmail on a computer, choose More → Download message. Drop a single .eml
+or .txt file (up to 8 MiB) on the dashboard or Investigate. Use Bulk for
+text logs. Plain text may lack the headers needed for authentication review.
+Email files start with no public indicators selected. Select only approved
+indicators before requesting any public checks. Clear resets the current
+analysis. It does not delete saved incidents or exported copies.
+
+Local points are a triage aid, not an estimated probability. Each reason
+counts once. A score of 50 or more prompts a phishing hold, 20–49 prompts
+review, and lower scores can still require review for individual warnings.
+Reported authentication labels can be forged. Verify against the receiving
+gateway. Static extraction can miss links, unsupported encodings, encrypted
+archives and nested messages. Check the inspection warnings. Reports can
+contain sensitive file names, sender display names, domains and hashes.
+Use JSON for structured findings or Print / PDF for a readable handoff.
+
+Run `node --test tests/mail-review.cjs` for offline message fixtures and
+`python -m unittest test_standalone` for navigation checks.

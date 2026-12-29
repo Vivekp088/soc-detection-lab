@@ -19,6 +19,13 @@ class StandaloneTests(unittest.TestCase):
                 self.assertEqual(html.count('id="launcher"'), 1)
                 self.assertIn('href="lessons.html"', html)
                 self.assertIn('src="launcher.js"', html)
+                self.assertEqual(html.count('id="dock"'), 1)
+                self.assertEqual(html.count('id="labSearch"'), 1)
+                if page.name not in ("index.html", "operations.html"):
+                    self.assertIn('aria-current="page" href="' + page.name + '"', html)
+                    self.assertIn('href="operations.html#email"', html)
+                    self.assertIn('href="operations.html#reportsView"', html)
+                    self.assertEqual(html.count('<header'), 1)
             datasets = (root / "datasets.html").read_text(encoding="utf-8")
             for sample in ("starter", "practice", "large"):
                 self.assertIn('href="workspace.html?sample=' + sample + '"', datasets)

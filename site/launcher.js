@@ -20,6 +20,8 @@
     path.setAttribute("d",icons[target.dataset.icon]);
     icon.append(path);target.prepend(icon);
   }
+  const current=document.querySelector(".siblings [aria-current]");
+  if(current)current.parentNode.scrollLeft=Math.max(0,current.offsetLeft-18);
   const dialog=document.getElementById("launcher");
   const search=document.getElementById("labSearch");
   const groups=[...document.querySelectorAll("#labLinks>div")];

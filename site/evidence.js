@@ -45,13 +45,41 @@ const Evidence=(()=>{
       }catch{ /* Non-URL button labels have no comparable host. */ }
     }
   }
+  // Count each type of evidence once, even in repeated MIME alternatives.
+  function assessMail(r){
+    const rules=[
+      [/DMARC failure/,25,"DMARC failure reported"],
+      [/SPF failure|DKIM failure/,10,"SPF or DKIM failure reported"],
+      [/Reply-To differs/,15,"Replies go to another domain"],
+      [/Multiple from|Multiple reply-to|Possible impersonation|domain-like name|outside the expected/i,20,"Sender or domain needs verification"],
+      [/Link label shows|Embedded credentials/,35,"Disguised link destination"],
+      [/Numeric destination|Internationalized name|Non-default port|Unencrypted HTTP/,10,"Unusual or insecure link"],
+      [/Urgent wording/,20,"Urgent payment or account request"],
+      [/MZ header|Double extension|Active attachment/,45,"Potentially executable attachment"],
+      [/Archive attachment/,10,"Archive contents unverified"]
+    ];
+    const reasons=rules.filter(([pattern])=>r.flags.some(f=>pattern.test(f)))
+      .map(([,points,label])=>({points,label}));
+    const score=Math.min(100,reasons.reduce((n,x)=>n+x.points,0));
+    const limited=[...r.flags,...r.facts].some(x=>/unavailable|unsupported|skipped|limit reached|incomplete|stopped at|could not be parsed|First 30 links|Unparsed link|truncated/i.test(x));
+    const verdict=score>=50?"High risk · suspected phishing":score>=20||r.flags.length?"Review before acting":limited?"Insufficient evidence":"Few warning signs";
+    const steps=[score>=50?"Hold the message and report it to your security team. Preserve the original email.":"Verify unexpected requests through a known contact before replying or opening anything."];
+    if(limited)steps.push("Review is incomplete. Check the original message and gateway records.");
+    if(r.attachments.length)steps.push("Keep attachments closed. Compare their hashes against approved internal records.");
+    if(score>=20)steps.push("If you entered a password, use the official site to change it and revoke active sessions.");
+    const auth=r.facts.filter(f=>/^(SPF|DKIM|DMARC) /.test(f));
+    r.mail={score,verdict,limited,reasons,auth,steps,attachments:r.attachments};
+  }
   async function message(text,isBinary=false){
     if(text.length>8*1024*1024)throw Error("Email limit is 8 MiB.");
     const str=isBinary?text:binary(new TextEncoder().encode(text));
     const first=str.search(/\r?\n\r?\n/);
-    const head=encodedWords((first<0?str:str.slice(0,first)).replace(/\r?\n[ \t]+/g," "));
+    const hasHeaders=/^(?:from|to|reply-to|subject|date|received|delivered-to|return-path|authentication-results|mime-version|content-[\w-]+|arc-[\w-]+|x-[\w-]+|message-id|dkim-signature):/im.test(first<0?str:str.slice(0,first));
+    const head=encodedWords((!hasHeaders?"":first<0?str:str.slice(0,first)).replace(/\r?\n[ \t]+/g," "));
     if(head.length>100000)throw Error("Headers exceed the inspection limit.");
-    const r=Triage.email(head);
+    if(!str.trim())throw Error("Choose a non-empty message.");
+    const r=Triage.email(head||(/^[^\s@]+@[^\s@]+$/.test(str)?str:"From:"));
+    r.attachments=[];
     r.facts=r.facts.filter(s=>!s.startsWith("Literal links")&&!s.startsWith("Headers are"));
     r.facts.push("Authentication fields are reported values. Verify them against your receiving mail system.");
     r.events=[];
@@ -79,7 +107,7 @@ const Evidence=(()=>{
     async function part(raw,depth){
       if(++visited>40||depth>5){r.facts.push("MIME inspection stopped at the depth or part limit.");return;}
       const sep=raw.match(/\r?\n\r?\n/);
-      if(!sep)return;
+      if(!sep){r.facts.push("Incomplete MIME part.");return;}
       const h=raw.slice(0,sep.index).replace(/\r?\n[ \t]+/g," "),body=raw.slice(sep.index+sep[0].length);
       const type=header(h,"content-type")||"text/plain";
       const boundary=type.match(/boundary\s*=\s*(?:"([^"]+)"|([^\s;]+))/i);
@@ -92,7 +120,7 @@ const Evidence=(()=>{
           if(next<0)break;
           await part(body.slice(begin,next).replace(/^\r?\n/,"").replace(/\r$/,""),depth+1);found++;pos=next+1;
         }
-        if(!found||visited>=40)r.facts.push("Multipart structure incomplete or limited.");
+        if(!found||visited>=40||!body.startsWith(token+"--",pos))r.facts.push("Multipart structure incomplete or limited.");
         return;
       }
       const disposition=header(h,"content-disposition"),name=encodedWords((disposition+";"+type).match(/\b(?:filename|name)\s*=\s*"?([^";\r\n]+)/i)?.[1]||"").slice(0,120);
@@ -102,6 +130,11 @@ const Evidence=(()=>{
       if(name||/^attachment/i.test(disposition)||!/^text\/(html|plain)/i.test(type)){
         const file=new File([bytes],name||"unnamed attachment",{type:type.split(";")[0]});
         const scan=await Triage.file(file,"");
+        const active=/\.(exe|bat|cmd|scr|vbs|js|ps1|lnk|hta|msi|iso|docm|xlsm|pptm|html?)$/i.test(file.name)||scan.flags.length>0;
+        const archive=/\.(zip|7z|rar|gz|tar)$/i.test(file.name);
+        if(active)r.flags.push("Active attachment type or executable signature detected.");
+        else if(archive)r.flags.push("Archive attachment. Contents were not inspected.");
+        r.attachments.push({name:file.name,bytes:bytes.length,sha256:scan.indicators[0],risk:active?"Potentially active":archive?"Archive":"Unverified"});
         add(r,scan.indicators[0],"Attachment · "+file.name);
         r.facts.push("Attachment · "+file.name+" · "+bytes.length+" bytes · SHA-256 "+scan.indicators[0]);
         r.flags.push(...scan.flags);
@@ -112,11 +145,19 @@ const Evidence=(()=>{
         let content;
         try{content=new TextDecoder(type.match(/charset="?([\w-]+)/i)?.[1]||"utf-8").decode(bytes);}
         catch{content=decoder.decode(bytes);}
+        if(content.length>500000)r.facts.push("Message text truncated at 500,000 characters.");
         inspectText(r,content,"Message body");
       }
     }
-    if(first>=0)await part(str,0);
-    else if(!/^from:/im.test(head))inspectText(r,head,"Message body");
+    if(!hasHeaders){
+      if(str.length>500000)r.facts.push("Message text truncated at 500,000 characters.");
+      inspectText(r,decoder.decode(decodePart(str.slice(0,500000),"")),"Message body");
+    }
+    else if(first>=0)await part(str,0);
+    else{
+      r.facts.push("Incomplete message. No separate body found.");
+      inspectText(r,head,"Message body");
+    }
     r.facts.push(visited+" MIME parts examined · limited static review. No attachments executed.");
     return r;
   }
@@ -294,6 +335,7 @@ const Evidence=(()=>{
     }
     r.flags=[...new Set(r.flags)].slice(0,60);
     r.facts=[...new Set(r.facts)].slice(0,120);
+    if(k===3)assessMail(r);
     r.time=new Date().toISOString();
     return r;
   }
