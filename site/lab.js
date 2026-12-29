@@ -14,7 +14,9 @@ function route(){
   if(page.id==="overview")overview();
   if(page.id==="reportsView")report();
   if(page.id==="investigate")$("attach").textContent="Attach summary to #"+cases[selected].id;
-  if(["#inbox","#devices","#replayPanel"].includes(location.hash))$(location.hash.slice(1)).scrollIntoView();
+  if(location.hash==="#inbox")$("inbox").scrollIntoView();
+  else if(location.hash==="#devices")$("devices").scrollIntoView();
+  else if(location.hash==="#replayPanel")$("replayPanel").scrollIntoView();
   else if(page.id==="queue"&&focusCase){
     focusCase=false;
     $("case").scrollIntoView({block:"start"});
