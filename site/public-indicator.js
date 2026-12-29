@@ -24,7 +24,8 @@ const connectors=[
   ["Google DNS · DMARC","mail","Published alignment policy"],
   ["Cloudflare DNS · MTA-STS","mail","Mail transport policy signal"],
   ["Google DNS · TLS-RPT","mail","TLS reporting signal"],
-  ["Blocklist.de","ip","Reported IP activity"]
+  ["Blocklist.de","ip","Reported IP activity"],
+  ["urlscan history","host","Historical scan and TLS context"]
 ].map(([name,kinds,description,key],index)=>({name,kinds:kinds.split(" "),description,key,id:String(index)}));
 function publicKind(value){
   if(typeof value!=="string"||value.length>253||/[\s/\\?#@]/.test(value))return "";

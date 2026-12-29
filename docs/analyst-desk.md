@@ -12,27 +12,33 @@ owner-only host with HTTP fetch support. Never expose the endpoint publicly.
 The standalone static build alone has local analysis and report imports only.
 
 Paste a public indicator into the dashboard. Local extraction runs first. A manual
-request or the tab-scoped opt-in shares only a host with Cloudflare Families and
-Google Public DNS, an IPv4 with RIPEstat and ARIN, or a SHA-256 with CIRCL
-by default. Settings → Integrations can turn individual providers off. Optional
+request shares selected public hosts, IPv4 addresses or SHA-256 values with applicable enabled providers listed under Integrations. The tab opt-in applies to individual pasted indicators. Existing urlscan results supply historical context, including TLS details when available. No new scan is submitted. Settings → Integrations can turn individual providers off. Optional
 providers need existing server secrets and explicit enablement in this browser.
 VirusTotal uses VT_API_KEY, AbuseIPDB uses ABUSEIPDB_API_KEY, URLhaus uses
 URLHAUS_AUTH_KEY, ThreatFox uses THREATFOX_AUTH_KEY and MalwareBazaar uses
 MALWAREBAZAAR_AUTH_KEY. Verify authorization, licensing and quotas first.
 Only the IDs of available connectors are returned to the browser. Each provider
 gets an independent request. An enabled connector may still report an error.
-The five built-in samples also use enabled sources when auto-check is on.
-Email requires a separate action for up to three displayed domains. The provider
+Single-indicator samples also use enabled sources when auto-check is on.
+Email requires a separate action for the selected indicators. The provider
 may log the indicator. Do not use internal data. Neither registration nor DNS
 resolution is a reputation verdict. No URL path analysis or file detonation occurs.
 Use the built-in examples under Investigate to check the expected behavior.
+
+### Analyst workflow
+
+Open Investigate. Drop an .eml into the file picker in Email mode or paste raw headers and body. Check reported authentication against the receiving mail system. MIME inspection is bounded at 8 MiB, 40 parts and depth five. File checks include signatures and SHA-256. Document mode inspects literal PDF markers and a bounded subset of Office XML. Encrypted, compressed and malformed content can hide findings. Never execute an attachment to validate the report.
+
+Image mode loads pinned jsQR and Tesseract.js English reader assets through the private host on demand. The static build without reader routes reports these checks unavailable. OCR can misread text. The transcript stays out of exports. Review extracted values manually, especially private hostnames.
+
+Bulk accepts logs or CSV and starts with no shared values. Select up to five and choose Check public sources. Use Test the detection rules for local labeled trials. These measure warning rules only. Reports stores cases only after Create incident. Search, bookmark and compare records there. Review indicators again starts a new local batch and does not restore the original input. Treat exports as sensitive. Analyst notes, attachment names, display names and indicators may identify individuals.
 
 ### Comparing sources
 
 Try Email domain, then Check public sources. A bare address or From and Reply-To
 headers enable domain-only checks for disposable addresses, MX, SPF, DMARC,
 MTA-STS and TLS-RPT. Embedded website links only receive host checks. At most
-three public indicators are selected. DNS policy presence is not verification
+five public indicators may be selected. DNS policy presence is not verification
 of a mailbox, user, sender, message or TLS configuration. Exact-name checks
 do not walk parent domains or fetch policy files.
 

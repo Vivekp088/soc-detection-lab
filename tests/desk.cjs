@@ -245,6 +245,34 @@ const engine = process.env.TEST_BROWSER || "chromium";
     await p.click("#run");
     await p.getByText("Inconclusive · missing DNS evidence").waitFor();
     assert.doesNotMatch(await p.innerText("#assessment"),/impersonation/);
+    const countBefore=sent.length;
+    await p.selectOption("#kind","Email");
+    await p.setInputFiles("#blob",{name:"sample.eml",mimeType:"message/rfc822",buffer:Buffer.from("From: test@example.org\r\nContent-Transfer-Encoding: base64\r\n\r\n"+Buffer.from("Urgent payment https://example.net/pay").toString("base64"))});
+    await p.locator("#relations summary").first().waitFor();
+    assert.match(await p.innerText("#output"),/example.net/);
+    assert.match(await p.innerText("#output"),/Urgent wording/);
+    await p.selectOption("#kind",{index:6});
+    await p.click("#example");
+    await p.locator("#relations summary").first().waitFor();
+    assert.match(await p.innerText("#output"),/portal.example/);
+    await p.selectOption("#kind",{index:7});
+    await p.fill("#raw","8.8.8.8,192.168.0.1\n8.8.8.8,example.org");
+    await p.click("#run");
+    assert.equal(await p.locator("#picks input").count(),2);
+    assert(await p.isDisabled("#lookup"));
+    await p.locator("#picks input").first().check();
+    assert(!await p.isDisabled("#lookup"));
+    await p.click("#drill summary");
+    await p.click("#measure");
+    await p.getByText(/8 evaluated/).waitFor();
+    assert.match(await p.innerText("#metrics"),/Misses 0/);
+    assert.equal(sent.length,countBefore);
+    await p.click("#mode");
+    await p.click("#mode");
+    for(const width of [320,768,1440]){
+      await p.setViewportSize({width,height:900});
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"investigate "+width);
+    }
     assert.deepEqual(errors,[]);
     console.log(engine+" desk passed");
   } finally {await browser.close();}

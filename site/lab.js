@@ -93,6 +93,7 @@ function coverage(){
   }
 }
 function clearResults(){
+  for(const key of ["guide","relations","chronology","handoff","picks"])$(key).replaceChildren();
   clearTimeout(checkTimer);activeRequest?.abort();activeRequest=null;
   $("lookup").disabled=true;
   liveData.clear();settings();$("checkNote").textContent="";
@@ -107,16 +108,16 @@ function clearResults(){
 function resetInput(){
   clearResults();
   $("blob").value=$("raw").value="";
-  $("upload").hidden=$("kind").selectedIndex<4;
-  $("hint").textContent=["IPv4 address","Domain name","Full URL","Plain email including headers","Or SHA-256 digest","Or SHA-256 digest"][$("kind").selectedIndex];
+  $("upload").hidden=$("kind").selectedIndex<3;
+  $("hint").textContent=["IPv4 address","Domain name","Full URL","Plain email including headers","Or SHA-256 digest","Or SHA-256 digest","Choose a document above or paste a hash","Paste a list, CSV or log lines"][$("kind").selectedIndex];
 }
 $("raw").oninput=e=>{
   clearResults();
-  if(e.inputType==="insertFromPaste")checkTimer=setTimeout(()=>acceptText($("raw").value),30);
+  $("blob").value="";if(e.inputType==="insertFromPaste")checkTimer=setTimeout(()=>$("kind").selectedIndex===7?analyze(null):acceptText($("raw").value),30);
 };
 $("blob").onchange=()=>{
   $("raw").value="";
-  if($("blob").files[0])analyze(null,true);
+  if($("blob").files[0]){const f=$("blob").files[0];$("kind").selectedIndex=fileMode(f,$("kind").selectedIndex);analyze(null,true);}
   else clearResults();
 };
 $("kind").onchange=$("clear").onclick=resetInput;
@@ -148,20 +149,14 @@ async function analyze(sample,auto=false){
   try{
     if(k===0&&!(raw.split(".").length===4&&raw.split(".").every(x=>/^(0|[1-9]\d{0,2})$/.test(x)&&Number(x)<256)))throw Error("Enter a dotted IPv4 address.");
     if(k===1&&!/^[a-z0-9.-]+$/i.test(raw))throw Error("Use URL mode for paths or credentials.");
-    const result=k<3?Triage.link(raw):k===3?Triage.email(raw):await Triage.file(file,raw);
-    if(k===5&&file){
-      const b=new Uint8Array(await file.slice(0,12).arrayBuffer());
-      const hex=Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
-      const type=hex.startsWith("89504e470d0a1a0a")?"png":hex.startsWith("ffd8ff")?"jpeg":/^47494638(37|39)61/.test(hex)?"gif":/^52494646.{8}57454250/.test(hex)?"webp":"unknown";
-      result.facts.push("Signature · "+type+". No pixel decoding, QR extraction or malware verdict.");
-      if(type==="unknown"||!file.name.toLowerCase().replace(/\.jpg$/,".jpeg").endsWith("."+type))result.flags.push("Unknown or mismatched image signature.");
-    }
+    $("output").textContent=k===5?"Reading image locally · QR and English OCR may take a minute…":"Extracting evidence…";
+    const result=await Evidence.inspect(k,raw,file,$("trustedDomain").value.trim());
     if(id!==version)return;
     if(result.indicators.includes(eicar))result.facts.unshift("EICAR test signature · exact SHA-256 match for the standard antivirus test file. No malware payload was loaded.");
-    item=result;summarize();
+    item=result;prepareStudio(k);summarize();
     const eligible=result.indicators.filter(publicKind);
 
-    if(auto&&$("automatic").checked&&k!==3&&eligible.length)lookupPublic();
+    if(auto&&$("automatic").checked&&(k<3||k===4&&!file)&&eligible.length===1)lookupPublic();
     else if(auto)revealFindings();
   }catch(e){if(id===version)$("output").textContent=e.name==="Error"?e.message:"Analysis unavailable.";}
 }
@@ -170,7 +165,9 @@ $("example").onclick=()=>{
   const k=$("kind").selectedIndex;
   resetInput();
   $("raw").value=["192.0.2.14","portal.example","https://northline.example@benefits-check.example/pay","From: HR <hr@northline.example>\nReply-To: forms@benefits-check.example\nAuthentication-Results: gateway; dmarc=fail\n\nPlease reply today."][k]||"";
-  analyze(k>=4?new File(["Inert training text"],k===4?"Invoice.pdf.exe":"poster.png"):null);
+  if(k===7)$("raw").value="2026-01-01T12:00:00Z,192.0.2.1,portal.example\n2026-01-01T12:01:00Z,portal.example";
+  if(k===6)return analyze(new File(["%PDF-1.4 /URI (https://portal.example/)"],"example.pdf"));
+  analyze(k>=4&&k!==7?new File(["Inert training text"],k===4?"Invoice.pdf.exe":"poster.png"):null);
 };
 $("pivot").onclick=()=>{
   $("kind").selectedIndex=1;resetInput();$("raw").value=cases[selected].key;analyze();
@@ -391,7 +388,7 @@ let available=new Set(),settingsLoaded=false;
 const choices=read("providers",{}),liveData=new Map();
 function enabled(c){return available.has(c.id)&&(choices[c.name]??!c.key);}
 function targets(){
-  return (item?.indicators||[]).filter(publicKind).slice(0,3).flatMap(value=>
+  return (item?.indicators||[]).filter(value=>publicKind(value)&&item.picks.has(value)).flatMap(value=>
     connectors.filter(c=>{
       if(c.name==="Verisign RDAP"&&!/\.(net|com)$/.test(value))return false;
       if(c.kinds.includes("mail"))return publicKind(value)==="host"&&item.mailDomains?.includes(value);
@@ -449,7 +446,7 @@ function showChecks(){
   const all=targets(),active=all.filter(t=>enabled(t.c));
   $("live").replaceChildren();
   const values=[...new Set(all.map(t=>t.value))];
-  $("sharing").textContent=!item?"Applicable sources appear after local analysis.":!values.length?"No public indicator eligible. Kept local.":!active.length?"No sources enabled for this indicator. Review Integrations.":"Shares only "+values.join(", ")+(item.indicators.filter(publicKind).length>3?" · first three only":"")+" with the enabled sources below.";
+  $("sharing").textContent=!item?"Applicable sources appear after local analysis.":!values.length?"No public indicator eligible. Kept local.":!active.length?"No sources enabled for this indicator. Review Integrations.":"Shares only "+values.join(", ")+" · "+(active.length+" checks")+" with the enabled sources below.";
   $("lookup").disabled=!!activeRequest||!active.length;
   $("lookup").textContent=activeRequest?"Checking…":liveData.size?"Recheck sources":"Check public sources";
   for(const id of ["exportCheck","newIncident","attach"])$(id).disabled=!item||!!activeRequest;
@@ -510,7 +507,7 @@ function showChecks(){
     if(r?.checked)card.append(node("small",r.checked));
     cards.append(card);
   }
-  $("live").append(cards);
+  $("live").append(cards);studioReport(rows,title);
   const skipped=all.filter(t=>!enabled(t.c));
   if(skipped.length){
     const link=node("a",[...new Set(skipped.map(t=>t.c.name+" · "+availability(t.c)))].join(" / ")+" →","manageLink");
@@ -529,8 +526,8 @@ async function lookupPublic(){
   liveData.clear();
   for(const t of jobs)liveData.set(t.key,{status:"Checking"});
   settings();showChecks();revealFindings();
-  const timeout=setTimeout(()=>controller.abort(),18000);
-  await Promise.all(jobs.map(async t=>{
+  const timeout=setTimeout(()=>controller.abort(),60000);
+  async function query(t){
     let row;
     try{
       const r=await fetch("/api/check",{method:"POST",body:t.value,redirect:"error",cache:"no-store",
@@ -555,13 +552,15 @@ async function lookupPublic(){
       }
     }
     showChecks();
-  }));
+  }
+  const queue=jobs.slice();
+  await Promise.all(Array.from({length:Math.min(6,jobs.length)},async()=>{while(queue.length&&id===version)await query(queue.shift());}));
   clearTimeout(timeout);
   if(id!==version)return;
   activeRequest=null;settings();showChecks();
 }
 function recordSummary(){
-  return [$("assessment").innerText,$("output").innerText,$("live").innerText,
+  return [$("assessment").innerText,...item.flags,...item.facts,...item.indicators,...(item.events||[]),...Array.from(liveData,([key,r])=>[key,r.status,r.detail,r.checked].join(" · ")),item.note||"",
     ...[...snapshots.values()].map(r=>Triage.combine(item,r).facts.join(" · "))].join("\n");
 }
 function checkedSummary(){
@@ -578,19 +577,21 @@ function drawSaved(){
   $("savedCases").replaceChildren();
   if(!saved.length)$("savedCases").append(node("p","Create an incident from Investigate to save the displayed findings here."));
   for(const record of saved){
+    if($("favorites").checked&&!record.star||!(record.id+" "+record.summary).toLowerCase().includes($("historySearch").value.toLowerCase()))continue;
     const card=node("details","");
     card.append(node("summary",record.id+" · "+record.type+" · "+record.status),node("code",record.date+"\n"+record.summary));
     const update=action(record.status==="Open"?"Mark reviewed":"Reopen",()=>{
       record.status=record.status==="Open"?"Reviewed":"Open";write("incidents",saved);drawSaved();
     });
     card.append(update,action("Export text",()=>download(record.id+".txt",[record.id,record.status,record.date,record.summary].join("\n"))));
-    $("savedCases").append(card);
+    historyTools(card,record);$("savedCases").append(card);
   }
 }
 $("newIncident").onclick=()=>{
   const result=checkedSummary();
   if(!result)return;
-  const record={id:"INC-"+Date.now(),date:new Date().toISOString(),status:"Open",type:$("kind").value,summary:result};
+  const record={id:"INC-"+Date.now(),date:new Date().toISOString(),status:"Open",type:$("kind").value,summary:result,data:structuredReport()};
+  $("historySearch").value="";$("favorites").checked=false;
   if(!write("incidents",[record,...saved]))return;
   saved.unshift(record);drawSaved();location.hash="reportsView";
   $("savedCases").firstElementChild.open=true;
@@ -598,7 +599,7 @@ $("newIncident").onclick=()=>{
 drawSaved();
 $("lookup").onclick=lookupPublic;
 $("automatic").onchange=()=>{
-  $("fastMode").textContent=$("automatic").checked?"Public checks enabled for hosts, IPv4 and file hashes. Email stays local.":"Local checks only. Enable public checks in Investigate.";
+  $("fastMode").textContent=$("automatic").checked?"Automatic checks for single public hosts, IPv4 and pasted hashes only.":"Local checks only. Enable public checks in Investigate.";
 };
 function acceptText(value,auto=true){
   const text=Triage.cleanInput(value);
@@ -607,6 +608,7 @@ function acceptText(value,auto=true){
   if(/^[a-f0-9]{64}$/i.test(text))k=4;
   else if(/^\d+(\.\d+){3}$/.test(text))k=0;
   else if(/^(from|subject|to|received|reply-to):/im.test(text)||/^[^\s@/:]+@[^\s@/]+$/.test(text))k=3;
+  else if(text.includes("\n"))k=7;
   else if(/[/:?@#]/.test(text))k=2;
   $("kind").selectedIndex=k;resetInput();
   $("raw").value=k===3&&!text.includes(":")&&!text.includes("\n")?"From: "+text:text;
@@ -626,7 +628,7 @@ $("choose").onclick=()=>$("quickFile").click();
 $("quickFile").onchange=()=>{
   const file=$("quickFile").files[0];
   if(!file)return;
-  $("kind").selectedIndex=/^image\//.test(file.type)?5:4;resetInput();
+  $("kind").selectedIndex=fileMode(file,4);resetInput();
   $("blob").files=$("quickFile").files;
   $("quickFile").value="";
   location.hash="investigate";analyze(file,true);

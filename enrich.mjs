@@ -18,8 +18,9 @@ async function provider(name, url, parse, accept="application/json",options={}){
       if(length>262144){await reader.cancel();throw Error();}
       data+=decoder.decode(value,{stream:true});
     }
-    const [status,detail,country]=parse(JSON.parse(data+decoder.decode()));
+    const [status,detail,country,lat,lon]=parse(JSON.parse(data+decoder.decode()));
     return {name,status,detail:String(detail).slice(0,200),
+      ...(Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180?{lat:Math.round(lat),lon:Math.round(lon)}:{}),
       ...(/^[A-Z]{2}$/.test(country)?{country}:{})};
   }catch{return {name,status:"Unavailable",detail:"No usable response. Retry later."};}
   finally{clearTimeout(timer);}
@@ -138,6 +139,18 @@ function mailRecords(id,r){
 }
 function extraSource(c,value){
   const {name,id}=c,q=encodeURIComponent(value);
+  if(id==="24")return provider(name,"https://urlscan.io/api/v1/search/?size=5&q="+encodeURIComponent('page.domain:"'+value+'"'),r=>{
+    if(!Array.isArray(r.results))throw Error();
+    const exact=r.results.filter(x=>x.page?.domain?.toLowerCase()===value);
+    if(!exact.length)return ["Unknown","No exact host in the latest five search results."];
+    const flagged=exact.some(x=>x.verdicts?.overall?.malicious===true);
+    const info=exact.map(x=>{
+      const date=Date.parse(x.task?.time);
+      return [Number.isFinite(date)?new Date(date).toISOString().slice(0,10):"Undated",
+        x.page.tlsIssuer||x.page.tlsIssuerName||x.page.tlsProtocol||"TLS unknown"].join(" · ");
+    });
+    return [flagged?"Flagged":"Historical context",info.join(" / ")+". Past scans only."];
+  });
   if(id==="11")return provider(name,"https://ip.guide/"+q,r=>{
     if(r.ip!==value)throw Error();
     const as=r.network?.autonomous_system,place=r.location;
@@ -214,7 +227,7 @@ async function enrich(value,kind,selected,env){
     run("RIPEstat · GeoLite","https://stat.ripe.net/data/maxmind-geo-lite/data.json?resource="+q,r=>{
       const place=r.data?.located_resources?.[0]?.locations?.[0];
       if(!place?.country)throw Error();
-      return ["Approximate region",[place.city,place.country].filter(Boolean).join(", ")+" · network estimate only",place.country];
+      return ["Approximate region",[place.city,place.country].filter(Boolean).join(", ")+" · network estimate only",place.country,place.latitude,place.longitude];
     }),
     run("ARIN RDAP","https://rdap.arin.net/registry/ip/"+q,r=>{
       if(!r.name||r.objectClassName!=="ip network")throw Error();
@@ -226,6 +239,27 @@ async function enrich(value,kind,selected,env){
     return ["Known-file match","The exact digest is listed. This is not an antivirus verdict."];
   })];
   return [];
+}
+// Immutable allowlist. Never forward user data, query strings or request headers.
+const readers={
+  "qr.js":["https://raw.githubusercontent.com/cozmo/jsQR/8e6a036beafa7053dd44b1b76ac578d22b1b3311/dist/jsQR.js","3325b0888fa4745c4e6940897d8c4f426fbaae76901fcbfe1871a04e90a51655"],
+  "tesseract.min.js":["https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js","000c27d9cd0def655f77b36c72a389c0ab13793aa31cb4d7aab56d09c0afbc7e"],
+  "worker.min.js":["https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js","576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d"],
+  "tesseract-core-lstm.js":["https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/tesseract-core-lstm.js","6510efc4e8b45c5465df30679b9911ffe0071cd2ee982fa064e6f5136ef2de85"],
+  "tesseract-core-lstm.wasm":["https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/tesseract-core-lstm.wasm","66b17df6e20c5329a17ffa9c202a47eaa3e32500b253d4c7f38e7f2bc01457c3"],
+  "eng.traineddata":["https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata","7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"]
+};
+async function readerAsset(key){
+  try{
+    const [url,pin]=readers[key];
+    const res=await fetch(url,{redirect:"error"});
+    if(!res.ok)return new Response(null,{status:502});
+    const bytes=await res.arrayBuffer();
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+    if(hash!==pin)return new Response(null,{status:412});
+    return new Response(bytes,{headers:{"Content-Type":key.endsWith(".js")?"text/javascript":key.endsWith(".wasm")?"application/wasm":"application/octet-stream",
+      "Cache-Control":"private, max-age=86400","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"}});
+  }catch{return new Response(null,{status:503});}
 }
 async function handle(request,env={}){
   const url=new URL(request.url);
@@ -250,6 +284,7 @@ async function handle(request,env={}){
   }
   if(!["GET","HEAD"].includes(request.method))return new Response(null,{status:405,headers});
   let key=url.pathname.slice(1)||"index.html";
+  if(key.startsWith("readers/")&&Object.hasOwn(readers,key.slice(8)))return readerAsset(key.slice(8));
   if(!key.includes("."))key+=".html";
   if(!Object.hasOwn(assets,key))return new Response("Not found",{status:404,headers});
   const mime={html:"text/html",js:"text/javascript",css:"text/css",txt:"text/plain"};
