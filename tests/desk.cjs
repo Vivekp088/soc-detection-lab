@@ -75,6 +75,35 @@ const engine = process.env.TEST_BROWSER || "chromium";
     }
     assert.match(await p.innerText("#score"),/0 answered/);
     assert.deepEqual(errors,[]);
+    await p.goto("http://127.0.0.1:8765/operations.html");
+    network.length=0;
+    await p.fill("#find","benefits-check.example");
+    assert.equal(await p.locator("#reports button").count(),4);
+    await p.fill("#find","");
+    await p.selectOption("#owner","Me");
+    for(const [i,best] of [1,0,2,1,0].entries()){
+      await p.locator("#reports button").nth(i).click();
+      await p.locator("#clues button").first().click();
+      assert(await p.innerText("#finding"));
+      assert.equal(await p.locator("#artifact a,#artifact img").count(),0);
+      for(const width of widths){
+        await p.setViewportSize({width,height:780});
+        assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"operations "+width);
+      }
+      await p.click("#trace");
+      assert.equal(await p.locator("#links button").count(),i===4?0:3);
+      await p.click("#respond");
+      await p.locator("#actions button").nth((best+1)%3).click();
+      assert.match(await p.innerText("#result"),/Reconsider/);
+      await p.locator("#actions button").nth(best).click();
+      assert.match(await p.innerText("#result"),/Recommended/);
+    }
+    await p.selectOption("#filter","Mine");
+    assert.equal(await p.locator("#reports button").count(),1);
+    await p.click("#retry");
+    assert.match(await p.innerText("#stats"),/4\s*Reviewed/);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(network,[]);
     console.log(engine+" desk passed");
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

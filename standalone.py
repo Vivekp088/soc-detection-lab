@@ -16,10 +16,10 @@ def build(destination):
     for page in destination.glob("*.html"):
         html = page.read_text(encoding="utf-8").replace('href="index.html"', 'href="lessons.html"')
         html = html.replace('href="index.html?sample=', 'href="workspace.html?sample=')
-        if page.name != "desk.html":
-            html = html.replace("</header>", '<a href="desk.html">Analyst desk</a></header>', 1)
+        if page.name != "operations.html":
+            html = html.replace("</header>", '<a href="operations.html">Incident queue</a></header>', 1)
         page.write_text(html, encoding="utf-8")
-    shutil.copyfile(destination / "desk.html", destination / "index.html")
+    shutil.copyfile(destination / "operations.html", destination / "index.html")
 
 
 if __name__ == "__main__":

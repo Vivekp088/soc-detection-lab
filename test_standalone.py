@@ -10,9 +10,9 @@ class StandaloneTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "public"
             build(root)
-            self.assertEqual((root / "index.html").read_bytes(), (root / "desk.html").read_bytes())
+            self.assertEqual((root / "index.html").read_bytes(), (root / "operations.html").read_bytes())
             self.assertIn('href="lessons.html"', (root / "index.html").read_text(encoding="utf-8"))
-            self.assertIn('href="desk.html"', (root / "lessons.html").read_text(encoding="utf-8"))
+            self.assertIn('href="operations.html"', (root / "lessons.html").read_text(encoding="utf-8"))
             datasets = (root / "datasets.html").read_text(encoding="utf-8")
             for sample in ("starter", "practice", "large"):
                 self.assertIn('href="workspace.html?sample=' + sample + '"', datasets)

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<title>Incident queue · SOC Detection &amp; Response Lab</title>
+<link rel="stylesheet" href="operations.css">
+<script defer src="operations.js"></script>
+</head>
+<body>
+<header>
+<strong><svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true"><path d="M16 2 30 7v9Q29 26 16 32 3 26 2 16V7Z M6 17h6l3-7 3 12 3-6h5" fill="none" stroke="currentColor" stroke-width="2"/></svg>SOC Detection &amp; Response Lab</strong>
+<span>Northline Studio &nbsp; / &nbsp; 32 employees</span><b>Training simulation</b>
+</header>
+<nav aria-label="Lab tools">
+<small>Operations</small>
+<a aria-current="page" href="#inbox">Incident queue</a>
+<a href="desk.html">Indicator analysis</a>
+<a href="workspace.html">Event explorer</a>
+<a href="shift.html">Rule tuning</a>
+<small>Practice</small>
+<a href="awareness.html">Security awareness</a>
+<a href="case.html">Case walkthrough</a>
+<a href="datasets.html">Datasets</a>
+<a href="index.html">Lessons</a>
+<a href="guide.html">Field guide</a>
+</nav>
+<main>
+<div class="line"><div><small>Tuesday &nbsp; / &nbsp; Morning shift</small>
+<h1>Incident queue</h1></div><button id="save">Export shift ↓</button></div>
+<div class="stats" id="stats" aria-live="polite"></div>
+<div class="layout">
+<section id="inbox" aria-label="Reports">
+<label>Find reports<input type="search" id="find" placeholder="Person, device, domain or ID"></label>
+<div class="line"><select id="filter" aria-label="Queue filter"><option>All reports</option><option>Open</option><option>High priority</option><option>Mine</option></select><span id="count"></span></div>
+<div id="reports"></div>
+</section>
+<section id="case" aria-label="Selected incident">
+<a class="back" href="#inbox">↑ Reports</a>
+<div class="line"><small id="meta"></small><select id="owner" aria-label="Assigned analyst"><option>Unassigned</option><option>Me</option><option>IT lead</option></select></div>
+<h2 id="title" tabindex="-1"></h2>
+<p id="brief"></p>
+<div id="views" role="group" aria-label="Investigation views">
+<button aria-pressed="true">Inspect</button><button aria-pressed="false">Trace</button><button aria-pressed="false">Respond</button>
+</div>
+<div id="inspect">
+<div id="artifact"></div>
+<p>Select a piece of evidence to examine it.</p>
+<div id="clues"></div><div id="finding" aria-live="polite"></div>
+<button class="primary" id="trace">Trace activity →</button>
+</div>
+<div id="activity" hidden>
+<h3>Event timeline</h3><ol id="events"></ol>
+<h3>Matching evidence across reports</h3><div id="links"></div>
+<button id="respond" class="primary">Choose a response →</button>
+</div>
+<div id="decision" hidden>
+<h3>What would you do first?</h3><div id="actions"></div>
+<div id="result" aria-live="polite"></div>
+<label>Shift notes<textarea id="note" maxlength="1400" rows="3" placeholder="Record evidence, uncertainty and the next owner. Use fictional data only."></textarea></label>
+<button id="retry">Retry this report</button>
+</div>
+</section>
+</div>
+<footer>Fictional evidence · No messages, scans or containment actions are sent. Reload clears the shift. Export includes your notes.</footer>
+</main>
+</body></html>
